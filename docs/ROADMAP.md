@@ -6,14 +6,21 @@ holds the work itself.
 
 ## The 2026 look (IN PROGRESS 2026-11-29 — plan `docs/plans/aaa-look.md`)
 
-*Verified: 2273 tests in the source inventory, including documentation examples.
-The offscreen pictures were taken and looked at on the M1 with its screen
-locked (menu and two gameplay frames of "Never Gonna Give You Up"). NOT
-verified: an offscreen run on the 2015; a full workspace test run for this
-entry (the offscreen and render-scale tests, clippy and rustdoc ran).*
+*Verified: 2279 tests in the source inventory, including documentation examples.
+Pictures were taken offscreen on the M1 with its screen locked and looked at:
+the board before the grade, and "Never Gonna Give You Up" at 20 s and 32 s
+with three settings of it. NOT verified: any of it on the 2015 (its screen was
+locked and no build was installed there); the vignette's cost in PERFORMANCE
+on the 2015; frame times on either Mac (the M1 ran at a load of 20 to 30); a
+full workspace test run for this entry (the grade, offscreen and render-scale
+tests, clippy and rustdoc ran).*
 
 - [x] Pictures without a screen: `BEATBYTE_SHOT_OFFSCREEN` renders every
-  camera into one image and photographs that (`offscreen.rs`).
+  camera into one image and photographs that (`offscreen.rs`), and
+  `tools/look-board.sh` records the same moments on any machine.
+- [x] Stage 1, first part (0.20.1): the grade on the stage camera and the
+  vignette (`gameplay/grade.rs`). Not yet: the moods a song drives, the bloom
+  retune, grain and the edge aberration.
 - [ ] Stage 0: the far point lights under 120 Hz on the M1, the look board on
   both Macs.
 - [ ] Stages 1 to 7 as in the plan.

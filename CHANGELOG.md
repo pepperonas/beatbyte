@@ -14,6 +14,22 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.1] - 2026-11-29
+
+### Changed
+- The stage has a grade: the room's shadows are deeper, the middle has more
+  contrast, lamps and notes carry more colour, and a soft dark frame lets the
+  picture's edges fall away. The display (score, meters, texts) keeps its
+  colours. Not under GRAPHICS: MINIMAL. First step of the plan in
+  `docs/plans/aaa-look.md`.
+
+### Added
+- `BEATBYTE_SHOT_OFFSCREEN` takes the harness's screenshots from an image
+  every camera draws into, so pictures arrive with the screen locked or the
+  window covered, at the same size on every machine. `tools/look-board.sh`
+  records a fixed set of moments that way; `BEATBYTE_LOOK` overrides the
+  grade's numbers for one run.
+
 ## [0.20.0] - 2026-11-29
 
 ### Removed

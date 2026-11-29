@@ -2108,6 +2108,11 @@ pub fn setup_stage(
         },
         bevy::core_pipeline::tonemapping::Tonemapping::TonyMcMapface,
     ));
+    // The grade: deeper shadows, more contrast and colour, inside the
+    // tonemapping step that runs anyway (`grade.rs`).
+    if venue(&settings) {
+        stage_camera.insert(super::grade::Look::current().grading());
+    }
     // Bloom, and the Hdr it requires. Every camera on the window
     // must agree on HDR — an SDR 2D camera over an HDR stage camera
     // silently drops the stage's whole pass (the invisible-stage

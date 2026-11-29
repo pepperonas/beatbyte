@@ -22,6 +22,7 @@ pub mod figure;
 pub mod flame;
 pub mod fog;
 pub mod fx;
+pub mod grade;
 pub mod hotplug;
 pub mod hud;
 pub mod input;
@@ -615,7 +616,8 @@ impl Plugin for GameplayPlugin {
                 (teardown_gameplay, restore_normal_speed),
             )
             .add_plugins(stage3d::Stage3dPlugin)
-            .add_plugins(render_scale::RenderScalePlugin);
+            .add_plugins(render_scale::RenderScalePlugin)
+            .add_plugins(grade::GradePlugin);
     }
 }
 
