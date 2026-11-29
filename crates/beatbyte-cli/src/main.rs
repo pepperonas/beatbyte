@@ -11,7 +11,6 @@ use beatbyte_audio::{Analyzer, SpectralAnalyzer, decode_file};
 use beatbyte_chart::{ChartFile, GenerateMeta, Severity, generate_chart};
 use clap::{Parser, Subcommand};
 
-#[cfg(feature = "ml")]
 mod bridge;
 mod chart_check;
 mod classic;
