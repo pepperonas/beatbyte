@@ -1452,8 +1452,16 @@ pub(crate) struct PauseOverlay;
 /// song. (Practice speed scales the whole timeline — audio, clock,
 /// windows together — so relative judgment is untouched; the run is
 /// marked practice and stays out of scoreboard and telemetry.)
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum PauseItem {
+    /// Back into the song. First, so one confirm after pausing by
+    /// accident is the way back.
+    Resume,
+    /// The same song from its count-in.
+    Restart,
+    /// Out of the song, back to the browser. A ROW, so that a guitar
+    /// reaches it: the neck has no `Q` (user report 2026-11-29).
+    Quit,
     /// Practice speed, 50–150 % (optimization plan P1).
     Speed,
     /// Section-loop start (practice): RIGHT sets it to the paused
@@ -1481,6 +1489,9 @@ fn fmt_song_time(song_s: f64) -> String {
 impl PauseItem {
     fn label(self) -> &'static str {
         match self {
+            PauseItem::Resume => "RESUME",
+            PauseItem::Restart => "RESTART SONG",
+            PauseItem::Quit => "QUIT SONG",
             PauseItem::Speed => "SPEED (PRACTICE)",
             PauseItem::LoopFrom => "LOOP FROM",
             PauseItem::LoopTo => "LOOP TO",
@@ -1496,6 +1507,8 @@ impl PauseItem {
         song: &crate::boot::LoadedSong,
     ) -> String {
         match self {
+            // An action has no value to show.
+            PauseItem::Resume | PauseItem::Restart | PauseItem::Quit => String::new(),
             PauseItem::Speed => format!("{}%", practice.speed_percent),
             PauseItem::LyricOffset => {
                 if song.lyrics.is_some() {
@@ -1536,6 +1549,15 @@ impl PauseItem {
 /// never silently retarget the drill again (it did once: the loop
 /// rows moved SFX from index 2 to 4 and the drill adjusted a loop
 /// bound instead).
+pub(crate) fn restart_row_position() -> usize {
+    PAUSE_ROWS
+        .iter()
+        .position(|item| *item == PauseItem::Restart)
+        .unwrap_or(0)
+}
+
+/// Where the SFX-volume row sits (see [`restart_row_position`] for the
+/// same question about RESTART SONG).
 pub(crate) fn sfx_row_position() -> usize {
     PAUSE_ROWS
         .iter()
@@ -1544,7 +1566,10 @@ pub(crate) fn sfx_row_position() -> usize {
 }
 
 /// The pause menu's rows, in display order.
-const PAUSE_ROWS: [PauseItem; 13] = [
+const PAUSE_ROWS: [PauseItem; 16] = [
+    PauseItem::Resume,
+    PauseItem::Restart,
+    PauseItem::Quit,
     PauseItem::Speed,
     PauseItem::LoopFrom,
     PauseItem::LoopTo,
@@ -1579,6 +1604,42 @@ pub fn step_lyric_offset(current: i32, direction: f32) -> i32 {
 /// Audition the selected error tone when its choice or volume changes.
 fn previews_the_miss_sound(item: PauseItem) -> bool {
     matches!(item, PauseItem::Setting(row) if row.previews_miss())
+}
+
+/// What the pause menu asks of the run.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PauseChoice {
+    /// Back into the song.
+    Resume,
+    /// The same song from its count-in.
+    Restart,
+    /// Back to the browser.
+    Quit,
+}
+
+/// What this frame's menu input asks of the run. Pure — tested.
+///
+/// The three action rows answer to confirm (Enter, Space, the green
+/// fret, a click on the row); back (Escape, the red fret) resumes from
+/// any row. Left and right do nothing on an action row: yellow and blue
+/// stand in for them on a guitar, and a stray fret must not end a song.
+#[must_use]
+fn pause_choice(item: PauseItem, chosen: bool, back: bool) -> Option<PauseChoice> {
+    match item {
+        PauseItem::Resume if chosen => Some(PauseChoice::Resume),
+        PauseItem::Restart if chosen => Some(PauseChoice::Restart),
+        PauseItem::Quit if chosen => Some(PauseChoice::Quit),
+        _ if back => Some(PauseChoice::Resume),
+        _ => None,
+    }
+}
+
+/// Whether a row is one of the menu's actions rather than a value.
+fn is_action(item: PauseItem) -> bool {
+    matches!(
+        item,
+        PauseItem::Resume | PauseItem::Restart | PauseItem::Quit
+    )
 }
 
 /// Which pause row the cursor sits on.
@@ -1655,9 +1716,10 @@ fn spawn_pause_overlay(
             );
             parent.spawn((
                 crate::prompts::DeviceHint {
-                    keyboard: "UP/DOWN choose  LEFT/RIGHT adjust  ENTER preview tone  ESC resume"
+                    keyboard: "UP/DOWN choose  ENTER select  LEFT/RIGHT adjust  ESC resume  Q quit"
                         .to_owned(),
-                    pad: "D-PAD choose and adjust  SOUTH preview tone  START resume".to_owned(),
+                    pad: "STRUM choose  GREEN select  YELLOW/BLUE adjust  RED or START resume"
+                        .to_owned(),
                 },
                 Text::new(String::new()),
                 font.text(crate::ui_kit::ROW),
@@ -1705,9 +1767,41 @@ fn pause_menu_input(
     time: Res<Time>,
     mut previews: MessageWriter<crate::sfx::PreviewMiss>,
     mut sounds: MessageWriter<crate::sfx::UiSound>,
+    mut next_phase: ResMut<NextState<GamePhase>>,
+    mut next_state: ResMut<NextState<AppState>>,
 ) {
     let events = list.read(&mut cursor.0, PAUSE_ROWS.len());
     let item = PAUSE_ROWS[cursor.0];
+    let chosen = events.nav.confirm || events.clicked;
+    if let Some(choice) = pause_choice(item, chosen, events.nav.back) {
+        sounds.write(crate::sfx::UiSound::Confirm);
+        match choice {
+            PauseChoice::Resume => next_phase.set(GamePhase::Playing),
+            PauseChoice::Restart => {
+                info!("gameplay restarted from the pause screen");
+                // The state re-enters itself: `set` runs the exit and
+                // the enter of the SAME state, so the run is torn down
+                // and built again exactly as the browser would start
+                // it. The phase is asked back to Playing by name: a
+                // sub-state keeps its value across its parent's
+                // re-entry, and the new run would begin paused.
+                next_phase.set(GamePhase::Playing);
+                next_state.set(AppState::Gameplay);
+            }
+            PauseChoice::Quit => {
+                info!("gameplay ended: quit from the pause screen");
+                next_state.set(AppState::SongSelect);
+            }
+        }
+        return;
+    }
+    if is_action(item) {
+        // Nothing to adjust on an action row; only moving makes a sound.
+        if let Some(sound) = crate::menu_list::list::sound_for(None, events.moved) {
+            sounds.write(sound);
+        }
+        return;
+    }
     if (events.nav.confirm && previews_the_miss_sound(item))
         || ((events.nav.confirm || events.clicked)
             && item == PauseItem::Setting(crate::settings_ui::Row::MISS_PREVIEW))
@@ -1765,6 +1859,10 @@ fn pause_menu_input(
             PauseItem::Setting(row) => {
                 row.adjust(&mut settings, direction);
                 row.spec().feel()
+            }
+            // Returned above; an action row never steps.
+            PauseItem::Resume | PauseItem::Restart | PauseItem::Quit => {
+                crate::menu_list::spec::Feel::Tick
             }
         }
     });
@@ -2005,8 +2103,62 @@ mod outro_tests {
 
 #[cfg(test)]
 mod pause_menu_tests {
-    use super::{PAUSE_ROWS, PauseItem, PracticeState, previews_the_miss_sound, step_lyric_offset};
+    use super::{
+        PAUSE_ROWS, PauseChoice, PauseItem, PracticeState, is_action, pause_choice,
+        previews_the_miss_sound, step_lyric_offset,
+    };
     use crate::settings_ui::Row;
+
+    /// A guitar has a strum bar and five frets: every way out of the
+    /// pause menu has to be a ROW it can walk to and confirm. Quit was
+    /// the `Q` key and a mouse chip alone (user report 2026-11-29).
+    #[test]
+    fn every_way_out_of_the_pause_menu_is_a_row() {
+        assert_eq!(PAUSE_ROWS[0], PauseItem::Resume, "one confirm resumes");
+        for item in [PauseItem::Resume, PauseItem::Restart, PauseItem::Quit] {
+            assert!(PAUSE_ROWS.contains(&item), "{item:?} is not a row");
+            assert!(is_action(item));
+            assert!(!item.label().is_empty());
+        }
+        let actions = PAUSE_ROWS.iter().filter(|item| is_action(**item)).count();
+        assert_eq!(actions, 3);
+        // The actions come first: the strum bar reaches them without
+        // walking past thirteen settings.
+        assert!(PAUSE_ROWS[..3].iter().all(|item| is_action(*item)));
+    }
+
+    #[test]
+    fn confirm_runs_the_row_and_back_resumes_from_anywhere() {
+        let rows = [
+            (PauseItem::Resume, Some(PauseChoice::Resume)),
+            (PauseItem::Restart, Some(PauseChoice::Restart)),
+            (PauseItem::Quit, Some(PauseChoice::Quit)),
+        ];
+        for (item, expected) in rows {
+            assert_eq!(pause_choice(item, true, false), expected, "{item:?}");
+            // Without a confirm an action row does nothing: yellow and
+            // blue are left and right on a guitar, and reach this
+            // function as neither.
+            assert_eq!(pause_choice(item, false, false), None, "{item:?}");
+        }
+        for item in PAUSE_ROWS {
+            // Back (Escape, the red fret) resumes — unless the same
+            // frame confirmed an action, which wins.
+            assert_eq!(
+                pause_choice(item, false, true),
+                Some(PauseChoice::Resume),
+                "{item:?}"
+            );
+            if !is_action(item) {
+                // Confirm on a setting belongs to the setting.
+                assert_eq!(pause_choice(item, true, false), None, "{item:?}");
+            }
+        }
+        assert_eq!(
+            pause_choice(PauseItem::Quit, true, true),
+            Some(PauseChoice::Quit)
+        );
+    }
 
     #[test]
     fn the_songs_lyric_offset_is_reachable_mid_song_and_steps_in_10_ms() {

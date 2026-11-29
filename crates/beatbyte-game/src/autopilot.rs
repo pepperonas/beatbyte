@@ -2604,6 +2604,9 @@ type WindowCameras = bevy::prelude::Or<(
 /// resumes. Every checkpoint mismatch fails the run loudly; the
 /// normal end-of-song verdict then proves the round-trip cost
 /// nothing.
+///
+/// With the value `restart` it confirms RESTART SONG instead and
+/// checks that the run is playing again with its clock set back.
 #[allow(clippy::too_many_arguments)] // Bevy system: params are DI, not an API
 fn autopilot_pause(
     mut keys: ResMut<ButtonInput<KeyCode>>,
@@ -2624,6 +2627,8 @@ fn autopilot_pause(
     mut frame: Local<u32>,
     mut baseline: Local<Option<f32>>,
     mut done: Local<bool>,
+    mut paused_at: Local<Option<f64>>,
+    game_clock: Res<GameClock>,
     mut app_exit: MessageWriter<AppExit>,
 ) {
     if *done {
@@ -2650,27 +2655,52 @@ fn autopilot_pause(
     // its layout — a drill with a hard-coded row index went stale
     // the day rows were inserted above its target.
     const STRIDE: u32 = 8;
-    let downs = crate::gameplay::sfx_row_position();
+    // `BEATBYTE_AUTOPILOT_PAUSE=restart` drives RESTART SONG instead:
+    // pause, walk to the row, confirm. The run must be Playing again
+    // with its clock back before the pause, and the song then has to
+    // finish flawlessly — which it only can if the run was rebuilt
+    // whole (notes, sessions, the autopilot's own hands).
+    let restart = std::env::var("BEATBYTE_AUTOPILOT_PAUSE").is_ok_and(|value| value == "restart");
+    let downs = if restart {
+        crate::gameplay::restart_row_position()
+    } else {
+        crate::gameplay::sfx_row_position()
+    };
     let mut script = vec![KeyCode::Escape];
     script.extend(std::iter::repeat_n(KeyCode::ArrowDown, downs));
-    script.extend([
-        KeyCode::ArrowLeft,
-        KeyCode::ArrowLeft,
-        KeyCode::ArrowRight,
-        KeyCode::ArrowRight,
-        KeyCode::Escape,
-    ]);
-    let after_down_check = 1 + downs + 1; // after the second LEFT
-    let after_up_check = after_down_check + 2; // after the second RIGHT
-    let resume_check = after_up_check + 1;
+    if restart {
+        script.push(KeyCode::Enter);
+    } else {
+        script.extend([
+            KeyCode::ArrowLeft,
+            KeyCode::ArrowLeft,
+            KeyCode::ArrowRight,
+            KeyCode::ArrowRight,
+            KeyCode::Escape,
+        ]);
+    }
+    // In the restart drill the value checks never come up: they sit
+    // past the end of its script.
+    let after_down_check = if restart { usize::MAX } else { 1 + downs + 1 };
+    let after_up_check = after_down_check.saturating_add(2); // after the second RIGHT
+    let resume_check = if restart {
+        1 + downs
+    } else {
+        after_up_check + 1
+    };
+    let now = game_clock.clock.song_time(time.elapsed_secs_f64());
     let action = (*frame / STRIDE) as usize;
     let tick = *frame % STRIDE;
     if action >= script.len() {
         *done = true;
-        info!(
-            "autopilot: pause drill PASSED — sfx {start:.2} -> {after_down:.2} -> {:.2}, resumed",
-            settings.sfx_volume
-        );
+        if restart {
+            info!("autopilot: pause drill PASSED — restarted from the pause menu");
+        } else {
+            info!(
+                "autopilot: pause drill PASSED — sfx {start:.2} -> {after_down:.2} -> {:.2}, resumed",
+                settings.sfx_volume
+            );
+        }
         return;
     }
     match tick {
@@ -2742,8 +2772,20 @@ fn autopilot_pause(
                         settings.sfx_volume
                     ));
                 }
+                0 => *paused_at = now,
                 a if a == resume_check && *phase.get() != crate::states::GamePhase::Playing => {
-                    fail("escape did not resume".to_owned());
+                    fail("the run did not come back to playing".to_owned());
+                }
+                // A restart puts the clock back into the count-in. A
+                // run that merely resumed stands where it was paused.
+                a if restart
+                    && a == resume_check
+                    && paused_at.is_some_and(|paused| now.is_some_and(|now| now >= paused)) =>
+                {
+                    fail(format!(
+                        "RESTART SONG left the clock at {now:?}, paused at {:?}",
+                        *paused_at
+                    ));
                 }
                 _ => {}
             }

@@ -4,6 +4,29 @@
 Rules of engagement live in [`CLAUDE.md`](../CLAUDE.md); this file
 holds the work itself.
 
+## The pause menu with a guitar alone (2026-11-29, v0.19.17)
+
+*Verified: 2390 tests in the source inventory, including documentation examples;
+the pause tests of the game crate in the release profile (15 passed) and
+clippy on the game crate. On the M1 Pro a live run with
+`BEATBYTE_AUTOPILOT_PAUSE=restart`: paused, walked to RESTART SONG, confirmed,
+the run restarted and "Never Gonna Give You Up" (Medium) then finished 311 of
+311 perfect. NOT verified: nothing was played with a real guitar; QUIT SONG
+shares its code path with the `Q` key and was not driven separately; the plain
+pause drill and the full workspace suite were not rerun for this commit; no
+mutation probe.*
+
+- [x] RESUME, RESTART SONG and QUIT SONG are rows of the pause menu
+  (`gameplay::pause_choice`): the strum bar walks to them, green confirms,
+  red resumes from any row. Quit was `Q` and a mouse chip alone.
+- [x] RESTART SONG re-enters the gameplay state (`NextState::set` runs the
+  exit and the enter of the same state) and asks the phase back to Playing.
+- [x] `BEATBYTE_AUTOPILOT_PAUSE=restart` drives it in a live run.
+- [ ] Ratings on the results screen are still keyboard and mouse only
+  (digits, `C` for a comment); a guitar can leave the screen, not rate.
+- [ ] RESTART SONG puts the practice speed back to 100 % (the exit of a run
+  does); keeping it across a restart would suit practising a section.
+
 ## MINIMAL measured on the 2015, and its flames and lightning back (2026-11-23, v0.19.16)
 
 *Verified: 2388 tests in the source inventory, including documentation examples;

@@ -14,6 +14,23 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.19.17] - 2026-11-29
+
+### Changed
+
+- **The pause menu can be worked with a guitar alone.** Leaving a song
+  took the `Q` key or a click on a chip, and a guitar has neither. The
+  menu now opens on three rows of its own — RESUME, RESTART SONG and
+  QUIT SONG — which the strum bar walks to and the green fret confirms,
+  like every other list in the game. The red fret resumes from any row,
+  as Escape does; yellow and blue keep adjusting the settings below.
+  `Q` and the chips still work.
+
+### Added
+
+- **RESTART SONG** in the pause menu: the same song again from its
+  count-in, without the trip through the browser.
+
 ## [0.19.16] - 2026-11-23
 
 ### Changed
