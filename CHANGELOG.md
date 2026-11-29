@@ -14,6 +14,14 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.3] - 2026-11-29
+
+### Changed
+- A note is a button with a body now: a cap with a bevelled edge that carries
+  the light, sitting in a grey metal collar with a sloped flank, where it was
+  two flat discs. Colours, sizes and the marks on the face (the strum note's
+  black ring, the hammer-on's white top, the star) are unchanged.
+
 ## [0.20.2] - 2026-11-29
 
 ### Changed

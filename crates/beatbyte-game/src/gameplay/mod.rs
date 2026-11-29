@@ -22,6 +22,7 @@ pub mod figure;
 pub mod flame;
 pub mod fog;
 pub mod fx;
+pub mod gem;
 pub mod grade;
 pub mod hotplug;
 pub mod hud;

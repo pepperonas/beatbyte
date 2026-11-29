@@ -749,7 +749,24 @@ pub fn gem_shade(u: f32, v: f32) -> f32 {
     let hy = v - 0.34;
     let highlight = (1.0 - (hx * hx + hy * hy).sqrt() * 3.4).clamp(0.0, 1.0);
     let body = (1.0 - radius * radius * 0.55).clamp(0.0, 1.0);
-    let shaped = (0.62f32.mul_add(body, 0.38 * highlight)).clamp(0.0, 1.0);
+    let top = (0.62f32.mul_add(body, 0.38 * highlight)).clamp(0.0, 1.0);
+    // Outside the flat top lie the cap's two facets (`gem.rs`). A
+    // gem's look is its glow, so the light a real bevel would catch
+    // has to be in the face: the shallow facet is bright where it
+    // turns toward the key light (up-left) and dimmer where it turns
+    // away, the steep one darker all round.
+    let lit = if radius > 0.0 {
+        0.5 - 0.5 * (dx + dy) / (radius * 0.5 * core::f32::consts::SQRT_2)
+    } else {
+        0.5
+    };
+    let shaped = if radius < super::gem::CAP_FLAT {
+        top
+    } else if radius < 0.92 {
+        0.55 + 0.45 * lit
+    } else {
+        0.15 + 0.5 * lit
+    };
     // Lifted off zero. The face modulates the gem's EMISSIVE, so a
     // dark rim dims the whole note at distance — measured, the first
     // version shaped the near gems nicely and made the far ones hard
@@ -3197,8 +3214,10 @@ pub fn setup_note_assets(
     // without it would leave the notes undersized in their own lanes.
     let gem = GEM_RADIUS * neck_spread(&layout);
     commands.insert_resource(NoteAssets {
-        gem: meshes.add(Cylinder::new(gem, 0.055)),
-        rim: meshes.add(Cylinder::new(gem * 1.12, 0.042)),
+        // Turned bodies, not cylinders: a bevelled cap in a collar
+        // with a sloped flank (`gem.rs`).
+        gem: meshes.add(super::gem::cap_mesh(gem, 0.055)),
+        rim: meshes.add(super::gem::collar_mesh(gem, gem * 1.16, 0.042)),
         centre: { Some(meshes.add(Cylinder::new(centre_radius(gem, false), 0.02))) },
         hopo_centre: { Some(meshes.add(Cylinder::new(centre_radius(gem, true), 0.02))) },
         face_ring: {
@@ -3225,8 +3244,8 @@ pub fn setup_note_assets(
         }),
         // A HOPO is smaller and reads as a different object, the way
         // the 2D views distinguish it.
-        hopo: meshes.add(Cylinder::new(gem, 0.05)),
-        hopo_rim: meshes.add(Cylinder::new(gem * 1.12, 0.04)),
+        hopo: meshes.add(super::gem::cap_mesh(gem, 0.05)),
+        hopo_rim: meshes.add(super::gem::collar_mesh(gem, gem * 1.16, 0.04)),
         sustain: meshes.add(
             Cylinder::new(0.036 * neck_spread(&layout), 1.0)
                 .mesh()
@@ -3255,9 +3274,15 @@ pub fn setup_note_assets(
             perceptual_roughness: 0.8,
             ..default()
         }),
+        // Dark metal, and not polished: the collar's flank should
+        // carry a soft run of light, and bright smooth metal under
+        // the rig blooms into fairy lights.
         rim_material: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.02, 0.02, 0.025),
-            perceptual_roughness: 0.35,
+            base_color: Color::srgb(0.17, 0.17, 0.19),
+            perceptual_roughness: 0.42,
+            // Mostly a dielectric: with no environment to mirror, a
+            // full metal has nothing to show and renders black.
+            metallic: 0.3,
             ..default()
         }),
         // A note inside an energy phrase wears a lit rim instead of a
@@ -3861,6 +3886,26 @@ mod tests {
         assert!(
             highlight > rim + 0.12,
             "highlight {highlight} barely beats rim {rim}"
+        );
+    }
+
+    /// The cap's bevel is painted into the face, because a gem's look
+    /// is its glow: toward the key light (up-left) the shallow facet
+    /// is the brightest ring on the gem, away from it dimmer, and the
+    /// steep facet below it is darker on the same side.
+    #[test]
+    fn a_gem_face_carries_the_light_on_its_bevel() {
+        // Radius 0.83 (shallow facet) and 0.96 (steep), on the
+        // diagonal toward and away from the light.
+        let at = |radius: f32, toward: f32| {
+            let d = toward * radius * 0.5 / core::f32::consts::SQRT_2;
+            gem_shade(0.5 - d, 0.5 - d)
+        };
+        assert!(at(0.83, 1.0) > at(0.83, -1.0) + 0.1);
+        assert!(at(0.83, 1.0) > at(0.96, 1.0) + 0.1);
+        assert!(
+            at(0.83, 1.0) >= at(0.6, 1.0),
+            "the lit facet outshines the top"
         );
     }
 

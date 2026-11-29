@@ -6,7 +6,7 @@ holds the work itself.
 
 ## The 2026 look (IN PROGRESS 2026-11-29 — plan `docs/plans/aaa-look.md`)
 
-*Verified: 2279 tests in the source inventory, including documentation examples.
+*Verified: 2286 tests in the source inventory, including documentation examples.
 Pictures were taken offscreen on the M1 with its screen locked and looked at:
 the board before the grade, and "Never Gonna Give You Up" at 20 s and 32 s
 with three settings of it. NOT verified: any of it on the 2015 (its screen was
@@ -23,6 +23,10 @@ tests, clippy and rustdoc ran).*
   retune, grain and the edge aberration.
 - [x] The grade lightened after the player's look at it (0.20.2): shadow
   gamma 0.85 → 1.08, vignette 0.6 → 0.35; judged on the look board.
+- [x] Stage 3, first part (0.20.3): a note is a turned body — a bevelled cap
+  in a collar with a sloped flank (`gameplay/gem.rs`) — with the bevel's light
+  painted into its face. Not yet: the hit's layers, the sustain ribbon, the
+  star-power neck, streak and miss answers, the board's inlays and strings.
 - [ ] Stage 0: the far point lights under 120 Hz on the M1, the look board on
   both Macs.
 - [ ] Stages 1 to 7 as in the plan.
