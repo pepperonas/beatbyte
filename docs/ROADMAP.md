@@ -4,6 +4,20 @@
 Rules of engagement live in [`CLAUDE.md`](../CLAUDE.md); this file
 holds the work itself.
 
+## The 2026 look (IN PROGRESS 2026-11-29 — plan `docs/plans/aaa-look.md`)
+
+*Verified: 2273 tests in the source inventory, including documentation examples.
+The offscreen pictures were taken and looked at on the M1 with its screen
+locked (menu and two gameplay frames of "Never Gonna Give You Up"). NOT
+verified: an offscreen run on the 2015; a full workspace test run for this
+entry (the offscreen and render-scale tests, clippy and rustdoc ran).*
+
+- [x] Pictures without a screen: `BEATBYTE_SHOT_OFFSCREEN` renders every
+  camera into one image and photographs that (`offscreen.rs`).
+- [ ] Stage 0: the far point lights under 120 Hz on the M1, the look board on
+  both Macs.
+- [ ] Stages 1 to 7 as in the plan.
+
 ## Lyrics removed (2026-11-29, v0.20.0)
 
 *Verified: 2269 tests in the source inventory, including documentation examples;

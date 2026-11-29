@@ -36,6 +36,7 @@ pub mod menu_list;
 pub mod multiplayer;
 pub mod mute;
 pub mod note_preview;
+pub mod offscreen;
 pub mod palette;
 pub mod players;
 pub mod players_ui;
@@ -177,6 +178,10 @@ pub fn run() -> AppExit {
                     },
                     resolution: bench::probe_resolution(if let Some((w, h)) = parse_window_env() {
                         (w, h).into()
+                    } else if let Some(size) = offscreen::requested() {
+                        // The window an offscreen picture is laid
+                        // out against.
+                        offscreen::window_size(size).into()
                     } else if harness
                         && !bench::active()
                         && std::env::var_os("BEATBYTE_SHOT_DIR").is_none()
@@ -229,66 +234,67 @@ pub fn run() -> AppExit {
                 use_gpu_instance_buffer_builder: bench::gpu_preprocessing(),
                 ..default()
             }),
-    )
-    .insert_resource(ClearColor(palette::BACKGROUND))
-    .init_resource::<room_stage::RoomStage>()
-    .add_systems(Update, room_stage::sync_room_stage)
-    .init_state::<AppState>()
-    .add_sub_state::<GamePhase>()
-    .add_systems(Startup, spawn_camera)
-    .add_systems(
-        Update,
-        (sync_stage_compositing, sync_ui_scale, report_frame_times),
-    )
-    .add_plugins((
-        import::ImportPlugin,
-        input_test::InputTestPlugin,
-        xplorer::XplorerPlugin,
-        shapes::ShapesPlugin,
-        surfaces::SurfacesPlugin,
-        ui::UiPlugin,
-        audio_sys::AudioBridgePlugin,
-        config::ConfigPlugin,
-        mute::MutePlugin,
-        scores::ScoresPlugin,
-        boot::BootPlugin,
-        menu::MenuPlugin,
-        multiplayer::MultiplayerPlugin,
-        song_select::SongSelectPlugin,
-    ))
-    .add_plugins((
-        about::AboutPlugin,
-        settings_ui::SettingsUiPlugin,
-        controls_ui::ControlsUiPlugin,
-        calibration::CalibrationPlugin,
-        editor_ui::EditorUiPlugin,
-        theme::ThemePlugin,
-        gameplay::GameplayPlugin,
-        results::ResultsPlugin,
-        prompts::PromptsPlugin,
-        sfx::SfxPlugin,
-        history::HistoryPlugin,
-        crt::CrtPlugin,
-        transition::TransitionPlugin,
-        autopilot::AutopilotPlugin,
-        bench::BenchPlugin,
-    ))
-    .add_plugins((
-        telemetry::TelemetryStorePlugin,
-        discover::DiscoverPlugin,
-        gameplay::fog::FogPlugin,
-        chore::ChorePlugin,
-        librarian::LibrarianPlugin,
-        library_move::LibraryMovePlugin,
-        song_info::SongInfoPlugin,
-        study_twin::StudyTwinPlugin,
-        players::PlayersPlugin,
-        ratings::RatingsPlugin,
-        players_ui::PlayersUiPlugin,
-        stats_ui::StatsUiPlugin,
-        achievements::AchievementsPlugin,
-        achievements_ui::AchievementsUiPlugin,
-    ));
+    );
+    offscreen::prepare(&mut app);
+    app.insert_resource(ClearColor(palette::BACKGROUND))
+        .init_resource::<room_stage::RoomStage>()
+        .add_systems(Update, room_stage::sync_room_stage)
+        .init_state::<AppState>()
+        .add_sub_state::<GamePhase>()
+        .add_systems(Startup, spawn_camera)
+        .add_systems(
+            Update,
+            (sync_stage_compositing, sync_ui_scale, report_frame_times),
+        )
+        .add_plugins((
+            import::ImportPlugin,
+            input_test::InputTestPlugin,
+            xplorer::XplorerPlugin,
+            shapes::ShapesPlugin,
+            surfaces::SurfacesPlugin,
+            ui::UiPlugin,
+            audio_sys::AudioBridgePlugin,
+            config::ConfigPlugin,
+            mute::MutePlugin,
+            scores::ScoresPlugin,
+            boot::BootPlugin,
+            menu::MenuPlugin,
+            multiplayer::MultiplayerPlugin,
+            song_select::SongSelectPlugin,
+        ))
+        .add_plugins((
+            about::AboutPlugin,
+            settings_ui::SettingsUiPlugin,
+            controls_ui::ControlsUiPlugin,
+            calibration::CalibrationPlugin,
+            editor_ui::EditorUiPlugin,
+            theme::ThemePlugin,
+            gameplay::GameplayPlugin,
+            results::ResultsPlugin,
+            prompts::PromptsPlugin,
+            sfx::SfxPlugin,
+            history::HistoryPlugin,
+            crt::CrtPlugin,
+            transition::TransitionPlugin,
+            autopilot::AutopilotPlugin,
+            bench::BenchPlugin,
+        ))
+        .add_plugins((
+            telemetry::TelemetryStorePlugin,
+            discover::DiscoverPlugin,
+            gameplay::fog::FogPlugin,
+            chore::ChorePlugin,
+            librarian::LibrarianPlugin,
+            library_move::LibraryMovePlugin,
+            song_info::SongInfoPlugin,
+            study_twin::StudyTwinPlugin,
+            players::PlayersPlugin,
+            ratings::RatingsPlugin,
+            players_ui::PlayersUiPlugin,
+            stats_ui::StatsUiPlugin,
+            achievements::AchievementsPlugin,
+            achievements_ui::AchievementsUiPlugin,
+        ));
 
     // `BEATBYTE_FPS=1` turns on periodic frame-time reporting. Off by
     // default so the resource does not exist and the system returns
@@ -330,6 +336,10 @@ pub fn run() -> AppExit {
 fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera2d,
+        // The window — or, in an offscreen screenshot run, the image
+        // that stands in for it, from birth: a camera whose target
+        // changes later does not measure it again by itself.
+        offscreen::home(offscreen::current()),
         // HDR and its bloom: emissive gems and glow strips actually
         // GLOW. Every camera on the window must agree on HDR — an
         // SDR camera over an HDR one silently drops the HDR camera's
@@ -546,7 +556,10 @@ fn sync_stage_compositing(
     >,
     mut cameras: Query<&mut Camera, With<Camera2d>>,
 ) {
-    let wanted = if !gameplay::render_scale::stage_on_window(stage_cameras) {
+    let shares = stage_cameras
+        .iter()
+        .any(|target| offscreen::is_home(target, offscreen::current()));
+    let wanted = if !shares {
         bevy::camera::ClearColorConfig::Default
     } else {
         bevy::camera::ClearColorConfig::None

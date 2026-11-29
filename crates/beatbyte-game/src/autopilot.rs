@@ -13,7 +13,7 @@
 use beatbyte_core::session::NoteState;
 use beatbyte_core::{GameInput, InputKind, LaneSet};
 use bevy::prelude::*;
-use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+use bevy::render::view::screenshot::save_to_disk;
 
 use crate::audio_sys::GameClock;
 use crate::gameplay::{LastResults, PlayerSession};
@@ -654,7 +654,7 @@ fn autopilot_screenshots(
         let path = dir.0.join(format!("beatbyte-{name}.png"));
         info!("autopilot: capturing screenshot {}", path.display());
         commands
-            .spawn(Screenshot::primary_window())
+            .spawn(crate::offscreen::shot(crate::offscreen::current()))
             .observe(save_to_disk(path));
     }
 }
@@ -774,7 +774,7 @@ fn autopilot_edit(
             {
                 let path = std::path::PathBuf::from(dir).join("beatbyte-editor-loop.png");
                 commands
-                    .spawn(Screenshot::primary_window())
+                    .spawn(crate::offscreen::shot(crate::offscreen::current()))
                     .observe(save_to_disk(path));
             }
             check.max = check.max.max(song);
@@ -1474,7 +1474,7 @@ fn autopilot_edit_mouse(
             if let Some(dir) = std::env::var_os("BEATBYTE_SHOT_DIR") {
                 let path = std::path::PathBuf::from(dir).join("beatbyte-editor-box.png");
                 commands
-                    .spawn(Screenshot::primary_window())
+                    .spawn(crate::offscreen::shot(crate::offscreen::current()))
                     .observe(save_to_disk(path));
             }
         }
@@ -1525,7 +1525,7 @@ fn autopilot_edit_mouse(
             if let Some(dir) = std::env::var_os("BEATBYTE_SHOT_DIR") {
                 let path = std::path::PathBuf::from(dir).join("beatbyte-editor-menu.png");
                 commands
-                    .spawn(Screenshot::primary_window())
+                    .spawn(crate::offscreen::shot(crate::offscreen::current()))
                     .observe(save_to_disk(path));
             }
         }
@@ -1752,7 +1752,7 @@ fn autopilot_edit_mouse(
             if let Some(dir) = std::env::var_os("BEATBYTE_SHOT_DIR") {
                 let path = std::path::PathBuf::from(dir).join("beatbyte-editor-leave-dialog.png");
                 commands
-                    .spawn(Screenshot::primary_window())
+                    .spawn(crate::offscreen::shot(crate::offscreen::current()))
                     .observe(save_to_disk(path));
             }
         }
@@ -1789,7 +1789,7 @@ fn autopilot_edit_mouse(
             if let Some(dir) = std::env::var_os("BEATBYTE_SHOT_DIR") {
                 let path = std::path::PathBuf::from(dir).join("beatbyte-editor-save-dialog.png");
                 commands
-                    .spawn(Screenshot::primary_window())
+                    .spawn(crate::offscreen::shot(crate::offscreen::current()))
                     .observe(save_to_disk(path));
             }
         }
@@ -2729,7 +2729,9 @@ fn autopilot_pause(
                 }
                 0 if cameras_2d.iter().any(|camera| {
                     matches!(camera.clear_color, bevy::camera::ClearColorConfig::None)
-                        != crate::gameplay::render_scale::stage_on_window(stage_cameras)
+                        != stage_cameras.iter().any(|target| {
+                            crate::offscreen::is_home(target, crate::offscreen::current())
+                        })
                 }) =>
                 {
                     fail(

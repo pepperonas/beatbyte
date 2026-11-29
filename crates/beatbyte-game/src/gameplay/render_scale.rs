@@ -314,8 +314,11 @@ fn apply(
     };
     if factor >= 1.0 {
         // Full scale: straight into the window, exactly as before.
-        if !matches!(*target, RenderTarget::Window(_)) {
-            *target = RenderTarget::Window(bevy::window::WindowRef::Primary);
+        // (In an offscreen screenshot run "the window" is that run's
+        // image.)
+        let offscreen = crate::offscreen::current();
+        if !crate::offscreen::is_home(&target, offscreen) {
+            *target = crate::offscreen::home(offscreen);
             retarget(&mut projection);
         }
         for (entity, ..) in &sprites {

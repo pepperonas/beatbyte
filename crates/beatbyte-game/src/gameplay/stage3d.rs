@@ -2085,6 +2085,8 @@ pub fn setup_stage(
         // receptors ran off both edges of the bed.
         Transform::from_translation(CAMERA_POS).looking_at(CAMERA_LOOK, Vec3::Y),
         RenderLayers::layer(STAGE_LAYER),
+        // The window, or an offscreen screenshot run's image.
+        crate::offscreen::home(crate::offscreen::current()),
     ));
     // Direct draws on Intel Macs: GPU culling and indirect draws cost
     // the 2015 MacBook's Radeon ~8 ms a frame (`bench::indirect_drawing`).
