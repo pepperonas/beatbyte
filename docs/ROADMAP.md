@@ -21,6 +21,8 @@ tests, clippy and rustdoc ran).*
 - [x] Stage 1, first part (0.20.1): the grade on the stage camera and the
   vignette (`gameplay/grade.rs`). Not yet: the moods a song drives, the bloom
   retune, grain and the edge aberration.
+- [x] The grade lightened after the player's look at it (0.20.2): shadow
+  gamma 0.85 → 1.08, vignette 0.6 → 0.35; judged on the look board.
 - [ ] Stage 0: the far point lights under 120 Hz on the M1, the look board on
   both Macs.
 - [ ] Stages 1 to 7 as in the plan.

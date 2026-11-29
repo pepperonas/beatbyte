@@ -14,6 +14,14 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.2] - 2026-11-29
+
+### Changed
+- The stage's grade is lighter. 0.20.1 let the PA stacks and the floor drown
+  in black (the player: too dark); the shadows are now lifted a little
+  instead of sunk, and the dark frame at the picture's edges is about half as
+  strong. Contrast and colour stay.
+
 ## [0.20.1] - 2026-11-29
 
 ### Changed

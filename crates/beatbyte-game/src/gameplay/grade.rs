@@ -30,9 +30,11 @@ use crate::states::AppState;
 pub struct Look {
     /// Contrast of the midtones (1 = untouched).
     pub contrast: f32,
-    /// Gamma of the shadows. BELOW 1 sinks them, so the room's dark
-    /// is dark and not grey: the engine raises to `1 / gamma`, and the
-    /// first cut, at 1.18, turned the room to grey haze.
+    /// Gamma of the shadows. The engine raises to `1 / gamma`: BELOW 1
+    /// sinks them, above 1 lifts them. Two cuts mark the edges — 1.18
+    /// turned the room to grey haze, 0.85 let the stacks and the floor
+    /// drown in black (the player: too dark). The room has to stay
+    /// readable; the contrast does the deepening.
     pub shadow_gamma: f32,
     /// Gain of the highlights: lets lamps and gems reach the bloom.
     pub highlight_gain: f32,
@@ -45,11 +47,11 @@ pub struct Look {
 impl Default for Look {
     fn default() -> Self {
         Self {
-            contrast: 1.15,
-            shadow_gamma: 0.85,
+            contrast: 1.12,
+            shadow_gamma: 1.08,
             highlight_gain: 1.08,
             saturation: 1.15,
-            vignette: 0.6,
+            vignette: 0.35,
         }
     }
 }
@@ -302,17 +304,24 @@ mod tests {
         assert_eq!(Look::tuned(Some("contrast=NaN")), Look::default());
     }
 
-    /// The direction that was wrong once: a shadow gamma over 1
-    /// brightens (the engine's exponent is its inverse).
+    /// Both edges were shipped once: a shadow gamma of 1.18 was grey
+    /// haze, 0.85 a room drowned in black. The shipped look stays
+    /// between them, and its corners stay readable.
     #[test]
-    fn the_shipped_look_deepens_shadows_and_never_flattens() {
+    fn the_shipped_look_keeps_the_room_readable_and_never_flattens() {
         let look = Look::default();
-        assert!(look.shadow_gamma < 1.0, "shadows must sink, not lift");
+        assert!(
+            (0.95..=1.1).contains(&look.shadow_gamma),
+            "shadow gamma {} leaves the readable band",
+            look.shadow_gamma
+        );
         assert!(look.contrast > 1.0);
         assert!(look.saturation >= 1.0);
         assert!(look.highlight_gain >= 1.0);
-        // A grey point of 0.1 under the shadow gamma gets darker.
-        assert!(0.1f32.powf(1.0 / look.shadow_gamma) < 0.1);
+        assert!(look.vignette <= 0.45, "the corners hold the PA stacks");
+        // The direction, which was wrong once: over 1 brightens.
+        assert!(0.1f32.powf(1.0 / 1.18) > 0.1);
+        assert!(0.1f32.powf(1.0 / 0.85) < 0.1);
     }
 
     #[test]
