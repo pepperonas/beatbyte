@@ -115,7 +115,6 @@ fn visit(dir: &Path) -> Option<String> {
         // `imported_at` is written once — this can never move it.
         oldest_file_ms: doc.lifecycle.imported_at,
         loudness: beatbyte_library::folder::read_loudness_facts(&audio),
-        lyrics: beatbyte_library::folder::lyric_facts(&audio, &chart_path),
         content_hash: beatbyte_library::folder::fingerprint(&audio).map(|print| print.tagged()),
         tags: Some(beatbyte_audio::read_tags(&audio)),
         features: beatbyte_library::folder::measure_features(&audio),

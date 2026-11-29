@@ -1027,9 +1027,7 @@ mod tests {
             let song = LoadedSong {
                 chart: chart(),
                 audio: SongAudio::File(PathBuf::from("none.m4a")),
-                lyrics: None,
                 vocals: None,
-                lyric_offset_ms: 0,
                 song_id: None,
             };
             let entry = |i: usize| SongEntry {
@@ -1044,7 +1042,6 @@ mod tests {
                 preview_start_s: Some(40.0),
                 source: SongSource::Builtin(i),
                 song_id: None,
-                has_lyrics: false,
                 polish: crate::library::Polish::default(),
             };
             app.init_resource::<Time>()

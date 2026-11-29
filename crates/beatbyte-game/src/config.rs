@@ -126,24 +126,9 @@ pub struct Settings {
     /// fills across every menu.
     #[serde(default)]
     pub high_contrast: bool,
-    /// Live karaoke lyrics during gameplay, for songs that have them.
-    #[serde(default = "default_lyrics")]
-    pub lyrics: bool,
-    /// Lyric text size step: 0 small, 1 medium, 2 large.
-    #[serde(default = "default_lyrics_size")]
-    pub lyrics_size: u8,
-    /// Lyrics display offset in milliseconds: positive shows lyrics
-    /// later. Purely presentational - judgment never reads it.
-    #[serde(default)]
-    pub lyrics_offset_ms: f32,
-    /// How long before its first word a lyric line appears, in
-    /// milliseconds (plan L4: the next line is on screen and legible
-    /// before it is sung). Purely presentational.
-    #[serde(default = "default_lyrics_lead_in_ms")]
-    pub lyrics_lead_in_ms: f32,
     /// Room Stage: post the game's own events to light services on
     /// the local network (roadmap G38). OFF by default, and the one
-    /// place besides the lyrics lookup where anything leaves the
+    /// place besides the song search where anything leaves the
     /// machine — outbound, to an address you write here, or nowhere.
     pub room_lights: bool,
     /// Where those posts go: the base address of a light service.
@@ -625,10 +610,6 @@ impl Default for Settings {
             fx_intensity: 1.0,
             ui_scale: 1.0,
             high_contrast: false,
-            lyrics: true,
-            lyrics_size: 1,
-            lyrics_offset_ms: 0.0,
-            lyrics_lead_in_ms: default_lyrics_lead_in_ms(),
             room_lights: false,
             room_stage_url: "http://127.0.0.1:5006".to_owned(),
             song_preview: true,
@@ -703,9 +684,6 @@ impl Settings {
         self.scroll_speed = clean(self.scroll_speed, 240.0, 900.0, 420.0);
         self.fx_intensity = clean(self.fx_intensity, 0.0, 1.0, 1.0);
         self.ui_scale = clean(self.ui_scale, 0.75, 1.5, 1.0);
-        self.lyrics_size = self.lyrics_size.min(2);
-        self.lyrics_offset_ms = clean(self.lyrics_offset_ms, -500.0, 500.0, 0.0);
-        self.lyrics_lead_in_ms = clean(self.lyrics_lead_in_ms, 0.0, 4000.0, 1500.0);
         self.input_map.sanitize();
         if self.theme != "auto" && crate::theme::Theme::by_id(&self.theme).is_none() {
             self.theme = "auto".to_owned();
@@ -814,19 +792,6 @@ where
 /// The browser's default sort label.
 fn default_browser_sort() -> String {
     "standard".to_owned()
-}
-
-/// Full visual effects, the default.
-fn default_lyrics() -> bool {
-    true
-}
-
-fn default_lyrics_lead_in_ms() -> f32 {
-    1500.0
-}
-
-fn default_lyrics_size() -> u8 {
-    1
 }
 
 /// Menus speak a little quieter than the game by default.

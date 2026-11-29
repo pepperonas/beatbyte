@@ -328,7 +328,6 @@ fn migrate_folder(dir: &Path, now: u64, dry_run: bool) -> Option<Outcome> {
             .map(|ext| ext.to_string_lossy().to_lowercase()),
         oldest_file_ms: oldest_file_ms(dir).unwrap_or(now),
         loudness: read_loudness_facts(&audio),
-        lyrics: beatbyte_library::folder::lyric_facts(&audio, &chart_path),
         // ⚠️ This reads every byte of every song — 2.4 GB here,
         // about ten seconds. It belongs in a command the user chose
         // to run, never in a scan and never at start-up; in the game

@@ -1,7 +1,7 @@
 <!--# block name="none" --><!--# endblock -->
 # BeatByte — Free Rhythm Game for Your Own Music
 
-> BeatByte is a free, open-source (MIT) five-lane rhythm game for macOS, Windows and Linux, written in Rust. It turns the player's own music files into playable charts in four difficulties, shows karaoke lyrics, runs on a 3D concert stage, and plays with a keyboard, gamepads or a guitar controller, for one to four local players. No song ships with the game; nothing is uploaded.
+> BeatByte is a free, open-source (MIT) five-lane rhythm game for macOS, Windows and Linux, written in Rust. It turns the player's own music files into playable charts in four difficulties, runs on a 3D concert stage, and plays with a keyboard, gamepads or a guitar controller, for one to four local players. No song ships with the game; nothing is uploaded.
 
 This is the Markdown version of https://beatbyte.celox.io/ for agents and text tools. A short summary with every link lives at https://beatbyte.celox.io/llms.txt.
 
@@ -19,7 +19,7 @@ Files in the current release:
 ## Features
 
 - **Your songs become charts** — MP3, M4A, FLAC, OGG or WAV: BeatByte analyses tempo, beats and onsets and builds a playable chart in Easy, Medium, Hard and Expert. Drop a folder on the window and it watches it for new tracks.
-- **Karaoke on the highway** — Press `L` and BeatByte fetches synced lyrics from lrclib’s open catalogue, or drop your own `.lrc`. The words fill in on the same clock the notes fall on; an optional local aligner times them word by word.
+- **Know a song before you play it** — Rest on a song in the browser and its hook plays while the panel shows its notes on a small highway, in step with the music: the density of the whole song, its average and its peak notes per second, for the difficulty you picked.
 - **A stage, not a backdrop** — A 3D concert venue with moving heads, PA stacks, fog and a crowd that dances to the song. Land a star-power phrase and lightning strikes the fret.
 - **Keyboard, gamepad or guitar** — Every input is remappable in the game. Gamepads work through the system, and a built-in driver reads the wired Guitar Hero X-plorer directly. Two to four players share the screen. Left-handed? Set it per player profile and the highway flips: green on the right, orange on the left.
 - **Timing you can trust** — Judgment runs on input timestamps against a clock reconciled with the audio device, not on frames. Calibrate latency in the game, slow any section to 50 % and loop it in practice mode.

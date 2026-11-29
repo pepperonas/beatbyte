@@ -41,7 +41,7 @@ pub struct BrowserCursor(pub usize);
 ///
 /// Four orders since 2026-10-06 (the user: "reduziere die möglichkeiten
 /// … auf artist, track, länge, favorit"). The eleven before — genre,
-/// notes, rating, best, lyrics, chart and audio state among them —
+/// notes, rating, best, chart and audio state among them —
 /// made the SORT button a long cycle to the one wanted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortMode {
@@ -706,8 +706,7 @@ pub struct SongSelectPlugin;
 
 impl Plugin for SongSelectPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<LyricsLookup>()
-            .init_resource::<DownloadPrompt>()
+        app.init_resource::<DownloadPrompt>()
             .init_resource::<SelectedDifficulty>()
             .init_resource::<BrowserCursor>()
             .init_resource::<crate::mc::McQueue>()
@@ -735,7 +734,6 @@ impl Plugin for SongSelectPlugin {
                 Update,
                 (
                     browser_input.in_set(BrowserInputSet),
-                    poll_lyrics_lookup,
                     download_input,
                     search_sort_input,
                     sync_view,
@@ -931,7 +929,7 @@ impl Tool {
 }
 
 /// Every tool, in menu order: grouped, the common ones first.
-pub const TOOLS: [Tool; 18] = [
+pub const TOOLS: [Tool; 16] = [
     Tool {
         label: "PLAY",
         shortcut: Shortcut::Key("ENTER"),
@@ -966,18 +964,6 @@ pub const TOOLS: [Tool; 18] = [
         label: "FAVOURITE / UNFAVOURITE",
         shortcut: Shortcut::Chord("F"),
         id: chip::FAVORITE,
-        section: Section::Song,
-    },
-    Tool {
-        label: "FETCH LYRICS",
-        shortcut: Shortcut::Chord("L"),
-        id: chip::LYRICS,
-        section: Section::Song,
-    },
-    Tool {
-        label: "ALIGN LYRICS",
-        shortcut: Shortcut::Chord("K"),
-        id: chip::ALIGN,
         section: Section::Song,
     },
     Tool {
@@ -1086,7 +1072,7 @@ pub fn tools_for(context: ToolContext) -> Vec<u8> {
                     && own_import
             }
             chip::BRIDGE => beatbyte_chart::import_policy::LEGACY_IMPORTS_ENABLED,
-            chip::LYRICS | chip::ALIGN | chip::QUEUE | chip::FAVORITE => has_song,
+            chip::QUEUE | chip::FAVORITE => has_song,
             chip::PLAY_SET => queue_nonempty,
             _ => true,
         })
@@ -1244,8 +1230,6 @@ pub(crate) fn action_menu(
 mod chip {
     pub const ADD: u8 = 1;
     pub const SORT: u8 = 2;
-    pub const LYRICS: u8 = 3;
-    pub const ALIGN: u8 = 4;
     pub const REDESIGN: u8 = 5;
     pub const TASTE: u8 = 6;
     pub const QUEUE: u8 = 7;
@@ -1612,11 +1596,6 @@ struct StartDeps<'w, 's> {
     mc_queue: ResMut<'w, crate::mc::McQueue>,
     /// Who is playing — their preferred difficulty drives the browser.
     players: ResMut<'w, crate::players::Players>,
-    /// The in-flight lyrics lookup — bundled here because Bevy caps
-    /// a system at sixteen parameters and this one is at the line.
-    lookup: ResMut<'w, LyricsLookup>,
-    /// The aligner's state (`K` aligns the highlighted song).
-    smart: ResMut<'w, crate::smart_lyrics::SmartLyrics>,
     /// The "add a song by name" field (`D` opens it).
     prompt: ResMut<'w, DownloadPrompt>,
     /// The one background job (`G` redesigns the highlighted chart).
@@ -1881,44 +1860,6 @@ pub fn request_line(asked: crate::discover::Requested, fetching: bool, query: &s
             format!("{MAX_WAITING} songs are already waiting - add it when one is in")
         }
         Requested::AlreadyAsked => format!("\"{query}\" is already on its way"),
-    }
-}
-
-/// The in-flight lyrics lookup. One at a time: the browser is not a
-/// place to start a dozen network calls by holding a key.
-#[derive(Resource, Default)]
-pub struct LyricsLookup {
-    task: Option<LyricsTask>,
-    /// The song the running lookup is for, for the status line.
-    title: String,
-}
-
-/// The lookup's background task.
-struct LyricsTask(bevy::tasks::Task<crate::lyrics_fetch::Outcome>);
-
-/// Report a finished lookup. Every outcome writes a line — a lookup
-/// never ends in silence.
-fn poll_lyrics_lookup(
-    mut lookup: ResMut<LyricsLookup>,
-    mut status: ResMut<crate::import::ImportStatus>,
-    builtins: Option<Res<crate::boot::BuiltinSongs>>,
-    library: Option<ResMut<SongLibrary>>,
-) {
-    let Some(task) = lookup.task.as_mut() else {
-        return;
-    };
-    let Some(outcome) =
-        bevy::tasks::block_on(bevy::tasks::futures_lite::future::poll_once(&mut task.0))
-    else {
-        return;
-    };
-    status.0 = outcome.message(&lookup.title);
-    lookup.task = None;
-    // A lookup that wrote a file changed what the LYRICS column should
-    // say; the rows only learn it from a rescan (`sync_view` rebuilds
-    // on the library changing), as after an import or a delete.
-    if let (Some(builtins), Some(mut library)) = (builtins, library) {
-        *library = crate::boot::scan_with_builtins(&builtins.0);
     }
 }
 
@@ -2293,64 +2234,6 @@ fn browser_input(
             None => info!("\"{}\" has no document yet", entry.title),
         }
     }
-    // L looks the highlighted song's karaoke lyrics up in lrclib's
-    // catalogue - the lookup inspector-rust has been running in its
-    // Shazam mode. Deliberately a key press, not something that
-    // happens on its own: it is the one moment BeatByte talks to the
-    // network, and only the artist and the title leave the machine.
-    if !searching
-        && (shortcut(KeyCode::KeyL) || ui_kit::chip_hit(clicks, chip::LYRICS))
-        && start.lookup.task.is_none()
-    {
-        match &entry.source {
-            SongSource::Builtin(_) => {
-                status.0 = "built-in songs ship with their own lyrics".to_owned();
-            }
-            SongSource::File { audio_path, .. } => {
-                let (artist, title) = (entry.artist.clone(), entry.title.clone());
-                let audio = audio_path.clone();
-                let shown = title.clone();
-                // The song's own length goes with the question: the
-                // catalogue must answer about THIS recording, not
-                // about whatever else carries the title.
-                let seconds = entry.duration_s;
-                start.lookup.task = Some(LyricsTask(
-                    bevy::tasks::AsyncComputeTaskPool::get().spawn(async move {
-                        crate::lyrics_fetch::fetch_and_cache(&artist, &title, seconds, &audio)
-                    }),
-                ));
-                sounds.write(crate::sfx::UiSound::Confirm);
-                status.0 = format!("looking up lyrics for \"{shown}\"...");
-                start.lookup.title = shown;
-            }
-        }
-    }
-    // K aligns the highlighted song's lyrics against its own audio
-    // (plan L4b) - word and letter timing from the `.lrc` beside it,
-    // with the model from the settings screen; K again cancels. Every
-    // reason it cannot run is a line on the status row. (`A` would be
-    // the natural key and is menu LEFT: it changes the difficulty.)
-    if !searching && (shortcut(KeyCode::KeyK) || ui_kit::chip_hit(clicks, chip::ALIGN)) {
-        if start.smart.is_aligning() {
-            start.smart.cancel_align();
-            status.0 = "cancelling the alignment...".to_owned();
-        } else {
-            let (is_file, audio) = match &entry.source {
-                SongSource::Builtin(_) => (false, None),
-                SongSource::File { audio_path, .. } => (true, Some(audio_path.as_path())),
-            };
-            match start.smart.start_align(&entry.title, is_file, audio) {
-                Ok(()) => {
-                    sounds.write(crate::sfx::UiSound::Confirm);
-                    status.0 = format!("aligning \"{}\": starting", entry.title);
-                }
-                Err(reason) => {
-                    sounds.write(crate::sfx::UiSound::Error);
-                    status.0 = reason.message().to_owned();
-                }
-            }
-        }
-    }
     // G re-runs the chart's own design on the highlighted song: a
     // fresh reading of the recording, hard and expert regenerated
     // from it, written as the folder's NEXT version with the pointer
@@ -2594,8 +2477,6 @@ pub fn prepare_song(entry: &SongEntry, builtins: &BuiltinSongs) -> Result<Loaded
             Ok(LoadedSong {
                 chart,
                 audio: SongAudio::File(audio_path.clone()),
-                lyrics: beatbyte_chart::lyrics::lyrics_beside(audio_path, chart_path),
-                lyric_offset_ms: beatbyte_chart::lyrics::load_song_lyric_offset(audio_path),
                 vocals: beatbyte_chart::vocals::vocals_beside(audio_path),
                 // One small read beside the chart, at the moment a
                 // song is chosen — not per frame, and not at scan
@@ -3108,7 +2989,6 @@ mod view_tests {
             genre: genre.map(str::to_owned),
             preview_start_s: None,
             source: SongSource::Builtin(0),
-            has_lyrics: false,
             polish: crate::library::Polish::default(),
             song_id: None,
         }
@@ -4522,7 +4402,7 @@ mod rebuild_tests {
 mod rating_input_tests {
     use super::*;
     use crate::library::{Polish, SongSource};
-    use beatbyte_sync::ratings::{CHART, FAVORITE, LYRICS, SONG};
+    use beatbyte_sync::ratings::{CHART, FAVORITE, SONG};
 
     fn song(title: &str, id: &str) -> SongEntry {
         SongEntry {
@@ -4533,7 +4413,6 @@ mod rating_input_tests {
             difficulties: vec![Difficulty::Medium],
             note_counts: vec![98],
             genre: None,
-            has_lyrics: false,
             preview_start_s: None,
             loudness: None,
             song_id: Some(id.to_owned()),
@@ -4634,31 +4513,31 @@ mod rating_input_tests {
         press(&mut app, &[KeyCode::SuperLeft, KeyCode::ArrowUp]);
         assert_eq!(
             app.world().resource::<look::RatingFocus>().0,
-            2,
-            "up from the top wraps to LYRICS"
+            1,
+            "up from the top wraps to CHART"
         );
         press(&mut app, &[KeyCode::SuperLeft, KeyCode::Digit5]);
-        assert_eq!(value(&app, 1, LYRICS), 5);
+        assert_eq!(value(&app, 1, CHART), 5);
         press(&mut app, &[KeyCode::SuperLeft, KeyCode::Digit0]);
-        assert_eq!(value(&app, 1, LYRICS), 0, "Cmd+0 clears");
+        assert_eq!(value(&app, 1, CHART), 0, "Cmd+0 clears");
     }
 
     #[test]
     fn a_click_sets_the_stars_and_a_click_on_the_set_star_clears_them() {
         let mut app = app();
         app.world_mut()
-            .spawn((look::RatingStar(2, 3), Interaction::Pressed));
+            .spawn((look::RatingStar(1, 3), Interaction::Pressed));
         app.update();
-        assert_eq!(value(&app, 1, LYRICS), 3);
+        assert_eq!(value(&app, 1, CHART), 3);
         assert_eq!(
             app.world().resource::<look::RatingFocus>().0,
-            2,
+            1,
             "the clicked line takes the focus"
         );
         app.world_mut()
-            .spawn((look::RatingStar(2, 3), Interaction::Pressed));
+            .spawn((look::RatingStar(1, 3), Interaction::Pressed));
         app.update();
-        assert_eq!(value(&app, 1, LYRICS), 0);
+        assert_eq!(value(&app, 1, CHART), 0);
         app.world_mut()
             .spawn((look::FavoriteButton, Interaction::Pressed));
         app.update();
@@ -4701,7 +4580,6 @@ mod order_bench {
                 difficulties: vec![Difficulty::Medium],
                 note_counts: vec![300],
                 genre: None,
-                has_lyrics: false,
                 preview_start_s: None,
                 loudness: None,
                 song_id: None,

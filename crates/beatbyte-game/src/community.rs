@@ -157,24 +157,9 @@ fn bring_in(
                     report.open_notes_dropped
                 ));
             }
-            // A downloaded chart brings no karaoke: look the words up as
-            // the recording path does, timed to this chart's length.
-            #[allow(clippy::cast_precision_loss)] // a song's milliseconds
-            let length = (hit.length_ms > 0).then(|| hit.length_ms as f64 / 1000.0);
-            let words = crate::lyrics_fetch::fetch_and_cache(
-                &hit.artist,
-                &hit.name,
-                length,
-                &folder.join(bridge::AUDIO_FILE),
-            );
-            let lyrics = if matches!(words, crate::lyrics_fetch::Outcome::Synced(_)) {
-                ", with lyrics"
-            } else {
-                ""
-            };
             Ok(Arrived {
                 line: format!(
-                    "added the {} chart by {} ({}){lyrics}",
+                    "added the {} chart by {} ({})",
                     label(kind),
                     who(hit),
                     version_name(kind, number)

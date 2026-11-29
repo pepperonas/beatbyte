@@ -129,33 +129,6 @@ pub fn fingerprint(path: &Path) -> Option<FileFingerprint> {
     Some(FileFingerprint { hash, size })
 }
 
-/// What the lyric files beside a song say about themselves.
-///
-/// ⚠️ `aligned` is not "a `words.json` exists". A failed alignment
-/// writes the same file with every line fallen back to its own
-/// stamps, and a document claiming WORD for that would state the
-/// wrong thing about the song — the same distinction the browser's
-/// LYRICS column makes.
-#[must_use]
-pub fn lyric_facts(audio: &Path, chart: &Path) -> crate::build::LyricFacts {
-    let words = beatbyte_chart::lyrics::words_path(audio);
-    let mut facts = crate::build::LyricFacts {
-        has_lrc: beatbyte_chart::lyrics::lyrics_exist_beside(audio, chart),
-        has_words: words.exists(),
-        word_level: beatbyte_chart::lyrics::alignment_is_word_level(&words),
-        ..crate::build::LyricFacts::default()
-    };
-    if let Some(lyrics) = beatbyte_chart::lyrics::lyrics_beside(audio, chart) {
-        facts.line_count = u32::try_from(lyrics.lines.len()).ok();
-        let words: usize = lyrics.lines.iter().map(|line| line.words.len()).sum();
-        facts.word_count = u32::try_from(words).ok();
-        // Every line carrying a start is what makes a lyric file
-        // singable; a plain text dump does not.
-        facts.synced = Some(!lyrics.lines.is_empty());
-    }
-    facts
-}
-
 /// Measure a song's features by decoding it.
 ///
 /// ⚠️ The expensive one. Decoding is most of the cost, so this

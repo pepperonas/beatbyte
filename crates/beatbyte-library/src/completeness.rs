@@ -24,8 +24,6 @@ pub struct Status {
     pub file: Completeness,
     /// What the music does.
     pub musical: Completeness,
-    /// The words.
-    pub lyrics: Completeness,
     /// The playable side.
     pub gameplay: Completeness,
 }
@@ -39,7 +37,6 @@ impl Status {
             ("descriptive", self.descriptive),
             ("file", self.file),
             ("musical", self.musical),
-            ("lyrics", self.lyrics),
             ("gameplay", self.gameplay),
         ]
         .into_iter()
@@ -88,17 +85,6 @@ pub fn status(doc: &SongDoc) -> Status {
             + usize::from(doc.musical.key.is_some()),
         3,
     );
-    // A song with no words owes none. This is the one area where
-    // absent and inapplicable are told apart, because "no lyrics" is
-    // a fact about the song rather than a gap in the record.
-    let lyrics = match doc.lyrics.as_ref() {
-        None => Completeness::NotApplicable,
-        Some(meta) if !meta.has_lyrics && meta.aligned != Some(true) => Completeness::NotApplicable,
-        Some(meta) => rate(
-            usize::from(meta.aligned == Some(true)) + usize::from(meta.line_count.is_some()),
-            2,
-        ),
-    };
     let gameplay = rate(
         usize::from(!doc.gameplay.charts.is_empty())
             + usize::from(doc.gameplay.chart_hash.is_some()),
@@ -109,7 +95,6 @@ pub fn status(doc: &SongDoc) -> Status {
         descriptive,
         file,
         musical,
-        lyrics,
         gameplay,
     }
 }
@@ -143,7 +128,7 @@ pub fn features_are_current(doc: &SongDoc) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::doc::{ChartStats, Instrument, InstrumentCharts, LyricsMeta};
+    use crate::doc::{ChartStats, Instrument, InstrumentCharts};
     use crate::{MetaSource, SongId, SourceKind, Sourced};
 
     fn doc() -> SongDoc {
@@ -163,22 +148,6 @@ mod tests {
         assert_eq!(s.descriptive, Completeness::Missing);
         assert_eq!(s.gameplay, Completeness::Missing);
         assert!(s.missing().contains(&"descriptive"));
-    }
-
-    #[test]
-    fn a_song_with_no_words_owes_none() {
-        // The one area where absent and inapplicable differ: "no
-        // lyrics" is a fact about the song, not a gap in its record.
-        let mut d = doc();
-        assert_eq!(status(&d).lyrics, Completeness::NotApplicable);
-        assert!(!status(&d).missing().contains(&"lyrics"));
-        d.lyrics = Some(LyricsMeta {
-            has_lyrics: true,
-            aligned: Some(true),
-            line_count: Some(42),
-            ..LyricsMeta::default()
-        });
-        assert_eq!(status(&d).lyrics, Completeness::Complete);
     }
 
     #[test]

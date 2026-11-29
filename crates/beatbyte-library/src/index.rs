@@ -38,10 +38,19 @@ pub struct Migration {
 /// The schema's history, oldest first. **Append only** — a shipped
 /// migration is never edited, because somebody's database has
 /// already run it.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    name: "songs, their genres and their charts",
-    sql: V1,
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        name: "songs, their genres and their charts",
+        sql: V1,
+    },
+    Migration {
+        name: "the lyrics column goes with the lyrics",
+        sql: V2,
+    },
+];
+
+/// v2 — lyrics left the game in 0.20.0, and the projection with them.
+const V2: &str = "ALTER TABLE song DROP COLUMN has_lyrics;";
 
 /// v1 — the projection as first shipped.
 const V1: &str = r"
@@ -167,9 +176,9 @@ impl Index {
         tx.execute(
             "INSERT INTO song (song_id, folder, title, artist, album, release_year, language,
                                duration_s, bpm, key_tonic, key_minor, energy, loudness_lufs,
-                               has_lyrics, has_vocals, chart_hash, chart_version,
+                               has_vocals, chart_hash, chart_version,
                                imported_at, updated_at, schema_seen)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)",
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
             params![
                 id,
                 folder,
@@ -187,7 +196,6 @@ impl Index {
                 minor,
                 doc.features.as_ref().and_then(|f| f.energy),
                 doc.features.as_ref().and_then(|f| f.loudness_lufs),
-                i64::from(doc.lyrics.as_ref().is_some_and(|l| l.has_lyrics)),
                 doc.vocals
                     .as_ref()
                     .and_then(|v| v.has_vocals)
@@ -369,7 +377,7 @@ fn instrument_code(instrument: Instrument) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::doc::{ChartStats, GameplayMeta, InstrumentCharts, LyricsMeta, SourceKind};
+    use crate::doc::{ChartStats, GameplayMeta, InstrumentCharts, SourceKind};
     use crate::{MetaSource, SongDoc, SongId, Sourced};
     use beatbyte_core::Difficulty;
 
@@ -388,10 +396,6 @@ mod tests {
             .iter()
             .map(|g| Sourced::stated((*g).to_owned(), MetaSource::Embedded))
             .collect();
-        doc.lyrics = Some(LyricsMeta {
-            has_lyrics: true,
-            ..LyricsMeta::default()
-        });
         doc.gameplay = GameplayMeta {
             chart_hash: Some(format!("{id:016x}")),
             chart_version: Some(1),

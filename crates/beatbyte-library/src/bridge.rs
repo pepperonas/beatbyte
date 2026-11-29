@@ -581,7 +581,6 @@ fn write_document(
     audio: &Path,
     record: &SourceRecord,
 ) {
-    let chart_path = folder.join(versions::BASE_CHART);
     let facts = crate::build::FolderFacts {
         chart: Some(chart),
         chart_version: Some(crate::fresh::generation(versions::BASE_CHART)),
@@ -590,7 +589,6 @@ fn write_document(
         extension: Some("m4a".to_owned()),
         oldest_file_ms: record.imported_ms,
         loudness: None,
-        lyrics: crate::folder::lyric_facts(audio, &chart_path),
         content_hash: crate::folder::fingerprint(audio).map(|print| print.tagged()),
         // ffmpeg writes no song tags into the mix, so this is empty —
         // and empty must stay empty rather than become "Unknown".

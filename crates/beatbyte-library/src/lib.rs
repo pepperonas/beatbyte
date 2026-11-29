@@ -60,8 +60,8 @@ pub mod store;
 
 pub use doc::{
     AnalysisRun, ChartStats, Completeness, DOC_FILE, Descriptive, ExternalIds, Features, FileInfo,
-    GameplayMeta, Identity, Instrument, InstrumentCharts, Key, LyricsMeta, Mode, Musical,
-    SCHEMA_VERSION, SongDoc, SourceInfo, SourceKind, VocalMeta, field,
+    GameplayMeta, Identity, Instrument, InstrumentCharts, Key, Mode, Musical, SCHEMA_VERSION,
+    SongDoc, SourceInfo, SourceKind, VocalMeta, field,
 };
 pub use id::SongId;
 pub use lifecycle::{Lifecycle, Millis};
@@ -98,14 +98,7 @@ mod tests {
         // short file rather than a page of nulls — which is what
         // makes it readable in a folder, and reviewable in a diff.
         let text = serde_json::to_string(&a_doc()).expect("serialises");
-        for absent in [
-            "album",
-            "release_date",
-            "key",
-            "features",
-            "vocals",
-            "lyrics",
-        ] {
+        for absent in ["album", "release_date", "key", "features", "vocals"] {
             assert!(
                 !text.contains(absent),
                 "{absent} is not known and must not appear at all: {text}"

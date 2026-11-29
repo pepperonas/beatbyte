@@ -282,32 +282,6 @@ pub fn describe(doc: &SongDoc) -> Vec<Section> {
     file.push(plain("came from", format!("{:?}", doc.source.kind)));
     push("File", file);
 
-    let mut words = Vec::new();
-    if let Some(lyrics) = doc.lyrics.as_ref() {
-        words.push(plain(
-            "lyrics",
-            if lyrics.has_lyrics { "yes" } else { "no" }.to_owned(),
-        ));
-        if let Some(aligned) = lyrics.aligned {
-            words.push(plain(
-                "alignment",
-                if aligned {
-                    "word by word"
-                } else {
-                    "by the line"
-                }
-                .to_owned(),
-            ));
-        }
-        if let Some(lines) = lyrics.line_count {
-            words.push(plain("lines", lines.to_string()));
-        }
-        if let Some(count) = lyrics.word_count {
-            words.push(plain("words", count.to_string()));
-        }
-    }
-    push("Words", words);
-
     let mut play = Vec::new();
     if let Some(name) = doc.gameplay.chart_file.as_ref() {
         play.push(plain("chart", name.clone()));
@@ -373,7 +347,6 @@ pub fn describe(doc: &SongDoc) -> Vec<Section> {
                 "descriptive" => status.descriptive,
                 "file" => status.file,
                 "musical" => status.musical,
-                "lyrics" => status.lyrics,
                 _ => status.gameplay,
             };
             gaps.push(plain(area, completeness_word(state).to_owned()));
@@ -387,7 +360,7 @@ pub fn describe(doc: &SongDoc) -> Vec<Section> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::doc::{ChartStats, Instrument, InstrumentCharts, LyricsMeta};
+    use crate::doc::{ChartStats, Instrument, InstrumentCharts};
     use crate::{MetaSource, SongId, SourceKind, Sourced};
 
     fn doc() -> SongDoc {
@@ -525,20 +498,9 @@ mod tests {
             version: 1,
             analyzed_at: 1_700_000_000_000,
         });
-        d.lyrics = Some(LyricsMeta {
-            has_lyrics: true,
-            aligned: Some(false),
-            line_count: Some(64),
-            ..LyricsMeta::default()
-        });
         let sections = describe(&d);
         let run = row(&sections, "History", "features").expect("a row");
         assert_eq!(run.value, "beatbyte-features v1");
         assert_eq!(run.note.as_deref(), Some("2023-11-14"));
-        // And a failed alignment reads as what it is.
-        assert_eq!(
-            row(&sections, "Words", "alignment").map(|r| r.value.as_str()),
-            Some("by the line")
-        );
     }
 }

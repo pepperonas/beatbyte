@@ -226,7 +226,7 @@ handling. A position line reports the selection and total.
 ### Categories and search
 
 Seven task-based categories contain every setting exactly once: Play &
-Input, Audio, Miss Feedback, Stage, Lyrics & Vocals, Library, System &
+Input, Audio, Miss Feedback, Stage, Vocals, Library, System &
 Data. All retains the alphabetical table; Changed contains only values
 that differ from defaults. Miss Feedback groups Sound, Volume, Preview,
 then Effect, Color, Intensity. Category and selection are remembered

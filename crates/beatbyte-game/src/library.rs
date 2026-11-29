@@ -66,14 +66,6 @@ pub struct SongEntry {
     /// larger. It is what lets the browser show a record that
     /// survived a rename.
     pub song_id: Option<String>,
-    /// Whether karaoke lyrics sit beside this song.
-    ///
-    /// Existence only — a stat, not a parse: the browser rebuilds
-    /// its rows on every view change and reading fifty lyric files
-    /// to draw fifty markers would be work for nothing. A file that
-    /// turns out unparseable simply sings nothing; the marker is a
-    /// promise about the file, not about its contents.
-    pub has_lyrics: bool,
 }
 
 impl SongEntry {
@@ -95,21 +87,6 @@ impl SongEntry {
         Some(density_rating(notes, duration))
     }
 }
-/// What the LYRICS column says about one song.
-///
-/// Three states, because there are three: a song with no words owes
-/// nothing, a song with words the aligner has not placed sings by the
-/// line, and an aligned song sings word by word.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LyricsMark {
-    /// No lyrics beside the audio.
-    None,
-    /// Lyrics with the source's own line stamps only.
-    Line,
-    /// A word-level alignment sits beside the audio.
-    Word,
-}
-
 /// What the CHART column says about one song: the import's own first
 /// draft, or the generation the redesign has reached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,15 +109,14 @@ impl ChartMark {
     }
 }
 
-/// How far a song has been taken: the two things that can be done to
-/// a track after it is imported, as facts read off the disk.
+/// How far a song has been taken after it was imported, as a fact
+/// read off the disk.
 ///
 /// There is no database behind this and there should not be. A song
-/// is a FOLDER — audio, chart versions, the active pointer, the
-/// lyrics, the alignment — so copying a song copies everything it
-/// knows about itself, no migration can corrupt it, and a player can
-/// read any of it in a text editor. The scan reads these two facts
-/// the same way it reads the title.
+/// is a FOLDER — audio, chart versions, the active pointer — so
+/// copying a song copies everything it knows about itself, no
+/// migration can corrupt it, and a player can read any of it in a text
+/// editor. The scan reads this the same way it reads the title.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Polish {
     /// Which chart version is active — `None` means the import's own
@@ -148,40 +124,13 @@ pub struct Polish {
     /// browser shows the number, because "which one am I playing"
     /// is the question a redesign raises.
     pub chart_version: Option<u32>,
-    /// A word-level alignment sits beside the audio.
-    pub aligned: bool,
-    /// The song has lyrics at all — without them an alignment is not
-    /// something MISSING, it is something that does not apply.
-    pub has_lyrics: bool,
 }
 
 impl Polish {
-    /// Whether everything that CAN be done for this song has been.
-    ///
-    /// A song with no lyrics is finished once its chart is
-    /// redesigned: holding it back for an alignment that can never
-    /// exist would make the column a permanent accusation instead of
-    /// a list of work. Pure — tested.
-    #[must_use]
-    pub fn is_done(self) -> bool {
-        self.chart_redesigned() && (self.aligned || !self.has_lyrics)
-    }
-
     /// Whether the active chart is a redesigned version.
     #[must_use]
     pub fn chart_redesigned(self) -> bool {
         self.chart_version.is_some()
-    }
-
-    /// The LYRICS column, as the mark the browser draws. Pure —
-    /// tested; the drawing reads this and decides nothing itself.
-    #[must_use]
-    pub fn lyrics_mark(self) -> LyricsMark {
-        match (self.has_lyrics, self.aligned) {
-            (false, _) => LyricsMark::None,
-            (true, false) => LyricsMark::Line,
-            (true, true) => LyricsMark::Word,
-        }
     }
 
     /// The CHART column, as the mark the browser draws: how many
@@ -192,42 +141,6 @@ impl Polish {
         match self.chart_version {
             None => ChartMark::Draft,
             Some(version) => ChartMark::Redesigned(version.max(2)),
-        }
-    }
-
-    /// Whether the LYRICS column marks work still to do — a song
-    /// with no lyrics owes nothing, so its dash stays quiet.
-    #[must_use]
-    pub fn lyrics_pending(self) -> bool {
-        self.has_lyrics && !self.aligned
-    }
-
-    /// The browser cell: what is still to do, in five characters.
-    /// Pure — tested.
-    #[must_use]
-    pub fn label(self) -> &'static str {
-        // What is OWED, not what is missing: a song with no lyrics
-        // owes no alignment, so an untouched instrumental reads
-        // CHART and not BOTH. (The first version compared the three
-        // flags directly and called it BOTH — the scan test caught
-        // it.)
-        match (!self.chart_redesigned(), self.has_lyrics && !self.aligned) {
-            (true, true) => "BOTH",
-            (true, false) => "CHART",
-            (false, true) => "WORDS",
-            (false, false) => "OK",
-        }
-    }
-
-    /// Sort key: unfinished first, and among those the ones with the
-    /// most left to do. Pure — tested.
-    #[must_use]
-    pub fn rank(self) -> u8 {
-        match self.label() {
-            "BOTH" => 0,
-            "CHART" => 1,
-            "WORDS" => 2,
-            _ => 3,
         }
     }
 }
@@ -423,15 +336,10 @@ pub fn scan_library(builtins: &[ChartFile]) -> SongLibrary {
             // id: its records stay keyed by name, which is what they
             // have always been.
             song_id: None,
-            // Filled in by the caller: only the game knows which
-            // built-in carries lyrics, and it is loaded, not scanned.
-            has_lyrics: false,
             // A built-in has no folder to polish: it ships as it is,
             // and the column says so rather than nagging.
             polish: Polish {
                 chart_version: Some(1),
-                aligned: true,
-                has_lyrics: false,
             },
         })
         .collect();
@@ -889,23 +797,11 @@ fn load_entry(chart_path: &std::path::Path) -> Result<Option<SongEntry>, String>
         .genre
         .clone()
         .or_else(|| beatbyte_audio::read_genre(&audio_path));
-    // An alignment or an `.lrc` beside the audio or the chart - the
-    // same places `beatbyte_chart::lyrics::lyrics_beside` reads at
-    // start.
-    let has_lyrics = beatbyte_chart::lyrics::lyrics_exist_beside(&audio_path, chart_path);
     let polish = Polish {
         chart_version: chart_path
             .file_name()
             .and_then(|n| n.to_str())
             .and_then(beatbyte_chart::versions::version_number),
-        // Not "a words.json exists" — "it sings word by word". A
-        // failed alignment writes the same file with every line
-        // fallen back to its stamps, and marking that WORD in the
-        // list would state the wrong fact about the song.
-        aligned: beatbyte_chart::lyrics::alignment_is_word_level(
-            &beatbyte_chart::lyrics::words_path(&audio_path),
-        ),
-        has_lyrics,
     };
     let loudness = crate::loudness::LoudnessMark::beside(&audio_path);
     Ok(Some(SongEntry {
@@ -931,7 +827,6 @@ fn load_entry(chart_path: &std::path::Path) -> Result<Option<SongEntry>, String>
             .map(|c| beatbyte_library::build::note_events(c).len())
             .collect(),
         genre,
-        has_lyrics,
         preview_start_s: chart.song.preview_start_s,
         source: SongSource::File {
             chart_path: chart_path.to_path_buf(),
@@ -974,23 +869,12 @@ fn entry_from_document(
         .flat_map(|instrument| instrument.difficulties.iter())
         .map(|(difficulty, stats)| (*difficulty, stats.note_count as usize))
         .unzip();
-    // Lyrics stay a question for the disk, not for the document.
-    // The document records what was true when it was written, and
-    // running the aligner does not touch the chart — so a document
-    // that answered here would leave the LYRICS column stating the
-    // wrong thing about the song the player just aligned. The
-    // shortcut replaces the chart parse, nothing else.
-    let has_lyrics = beatbyte_chart::lyrics::lyrics_exist_beside(&audio_path, chart_path);
     Ok(SongEntry {
         polish: Polish {
             chart_version: chart_path
                 .file_name()
                 .and_then(|n| n.to_str())
                 .and_then(beatbyte_chart::versions::version_number),
-            aligned: beatbyte_chart::lyrics::alignment_is_word_level(
-                &beatbyte_chart::lyrics::words_path(&audio_path),
-            ),
-            has_lyrics,
         },
         loudness: crate::loudness::LoudnessMark::beside(&audio_path),
         song_id: Some(doc.identity.song_id.as_str().to_owned()),
@@ -1012,7 +896,6 @@ fn entry_from_document(
             .genres
             .first()
             .map(|genre| genre.value.clone()),
-        has_lyrics,
         preview_start_s: doc.musical.preview_start_s,
         source: SongSource::File {
             chart_path: chart_path.to_path_buf(),
@@ -1023,115 +906,18 @@ fn entry_from_document(
 
 #[cfg(test)]
 mod polish_tests {
-    use super::{ChartMark, LyricsMark, Polish};
+    use super::{ChartMark, Polish};
 
     #[test]
-    fn a_song_is_finished_when_nothing_can_still_be_done_to_it() {
-        let both = Polish {
-            chart_version: None,
-            aligned: false,
-            has_lyrics: true,
-        };
-        assert!(!both.is_done() && both.label() == "BOTH");
-        let words = Polish {
-            chart_version: Some(2),
-            ..both
-        };
-        assert!(!words.is_done() && words.label() == "WORDS");
-        let chart = Polish {
-            aligned: true,
-            ..both
-        };
-        assert!(!chart.is_done() && chart.label() == "CHART");
-        let done = Polish {
-            chart_version: Some(2),
-            aligned: true,
-            has_lyrics: true,
-        };
-        assert!(done.is_done() && done.label() == "OK");
-        // A song with NO lyrics is finished once its chart is done:
-        // an alignment that can never exist is not a missing job, and
-        // a column that nagged forever would be noise, not a list.
-        let instrumental = Polish {
-            chart_version: Some(2),
-            aligned: false,
-            has_lyrics: false,
-        };
-        assert!(instrumental.is_done() && instrumental.label() == "OK");
-        let instrumental_old_chart = Polish {
-            chart_version: None,
-            ..instrumental
-        };
-        assert!(!instrumental_old_chart.is_done());
-    }
-
-    #[test]
-    fn the_sort_puts_the_work_first() {
-        let p = |chart: bool, aligned| Polish {
-            chart_version: chart.then_some(2),
-            aligned,
-            has_lyrics: true,
-        };
-        let mut ranks = [
-            p(true, true),
-            p(false, false),
-            p(true, false),
-            p(false, true),
-        ];
-        ranks.sort_by_key(|x| x.rank());
-        assert_eq!(
-            ranks.map(Polish::label),
-            ["BOTH", "CHART", "WORDS", "OK"],
-            "most left to do first, finished last"
-        );
-    }
-
-    #[test]
-    fn the_two_marks_say_what_is_there_not_what_is_owed() {
-        let p = |version, aligned, lyrics| Polish {
+    fn the_chart_mark_says_which_generation_plays() {
+        let p = |version| Polish {
             chart_version: version,
-            aligned,
-            has_lyrics: lyrics,
         };
-        // Lyrics: none, line-timed, word-timed.
-        assert_eq!(p(None, false, false).lyrics_mark(), LyricsMark::None);
-        assert_eq!(p(None, false, true).lyrics_mark(), LyricsMark::Line);
-        assert_eq!(p(None, true, true).lyrics_mark(), LyricsMark::Word);
-        // Only the middle one is work: a song with no lyrics owes
-        // nothing and must not glow.
-        assert!(p(None, false, true).lyrics_pending());
-        assert!(!p(None, true, true).lyrics_pending());
-        assert!(!p(None, false, false).lyrics_pending());
-        // Chart: the import's own draft, or which generation.
-        assert_eq!(p(None, true, true).chart_mark(), ChartMark::Draft);
-        assert_eq!(
-            p(Some(3), true, true).chart_mark(),
-            ChartMark::Redesigned(3)
-        );
-        assert!(!p(None, true, true).chart_redesigned());
-        assert!(p(Some(2), true, true).chart_redesigned());
-    }
-
-    #[test]
-    fn the_marks_are_two_independent_facts() {
-        // The point of two marks rather than one verdict: a song can
-        // sing perfectly off a first-draft chart, and a redesigned
-        // chart can have no words at all. Neither may imply the
-        // other.
-        let sings = Polish {
-            chart_version: None,
-            aligned: true,
-            has_lyrics: true,
-        };
-        assert_eq!(sings.lyrics_mark(), LyricsMark::Word);
-        assert_eq!(sings.chart_mark(), ChartMark::Draft);
-        let played = Polish {
-            chart_version: Some(2),
-            aligned: false,
-            has_lyrics: false,
-        };
-        assert_eq!(played.lyrics_mark(), LyricsMark::None);
-        assert_eq!(played.chart_mark(), ChartMark::Redesigned(2));
+        // The import's own draft, or which generation.
+        assert_eq!(p(None).chart_mark(), ChartMark::Draft);
+        assert_eq!(p(Some(3)).chart_mark(), ChartMark::Redesigned(3));
+        assert!(!p(None).chart_redesigned());
+        assert!(p(Some(2)).chart_redesigned());
     }
 
     #[test]
@@ -1142,8 +928,6 @@ mod polish_tests {
         for version in [None, Some(1), Some(2), Some(4), Some(12)] {
             let bars = Polish {
                 chart_version: version,
-                aligned: false,
-                has_lyrics: false,
             }
             .chart_mark()
             .bars();
@@ -1170,35 +954,9 @@ mod tests {
     use super::{ChartMark, find_chart_files, load_entry};
 
     #[test]
-    fn a_song_is_marked_when_a_lyrics_file_sits_beside_it() {
-        // Through `load_entry`, not by re-checking the file myself:
-        // the first version of this test only asserted that
-        // `is_file()` works, which is true no matter what the
-        // scanner does with it (it survived the mutation that set
-        // the flag to a constant `false`).
-        let root = std::env::temp_dir().join(format!("bb-lyrmark-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).expect("temp dir");
-        let audio = root.join("song.wav");
-        std::fs::write(&audio, b"not really audio").expect("audio");
-        let chart = root.join("chart.json");
-        std::fs::write(&chart, MINIMAL_CHART).expect("chart");
-
-        let without = load_entry(&chart).expect("loads").expect("an entry");
-        assert!(!without.has_lyrics, "no .lrc yet, no marker");
-
-        std::fs::write(audio.with_extension("lrc"), "[00:01.00]la").expect("lyrics");
-        let with = load_entry(&chart).expect("loads").expect("an entry");
-        assert!(with.has_lyrics, "a .lrc beside the audio marks the song");
-
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
     fn the_scan_reads_what_has_been_done_to_a_song_off_the_disk() {
         // Through `load_entry`, so the FOLDER is the data model: a
-        // redesigned chart is a version file, an alignment is a
-        // `words.json` beside the audio. (The first version of this
+        // redesigned chart is a version file. (The first version of this
         // test checked the two files itself and stayed green while
         // the scanner reported a constant.)
         let root = std::env::temp_dir().join(format!("bb-polish-{}", std::process::id()));
@@ -1212,12 +970,6 @@ mod tests {
         let fresh = load_entry(&base).expect("loads").expect("an entry");
         assert!(!fresh.polish.chart_redesigned(), "the import's own chart");
         assert_eq!(fresh.polish.chart_mark(), ChartMark::Draft);
-        assert!(!fresh.polish.aligned);
-        assert_eq!(
-            fresh.polish.label(),
-            "CHART",
-            "no lyrics: only the chart is owed"
-        );
 
         // A redesigned version, loaded as the active chart.
         let version = root.join("chart.v2.json");
@@ -1229,44 +981,6 @@ mod tests {
             ChartMark::Redesigned(2),
             "which generation is playing"
         );
-        assert!(redesigned.polish.is_done(), "no lyrics, chart done");
-
-        // Lyrics arrive: now an alignment is owed.
-        std::fs::write(audio.with_extension("lrc"), "[00:01.00]la").expect("lyrics");
-        let with_lyrics = load_entry(&version).expect("loads").expect("an entry");
-        assert_eq!(with_lyrics.polish.label(), "WORDS");
-        assert!(!with_lyrics.polish.is_done());
-
-        // An alignment arrives, but a failed one: every line fell
-        // back to its stamp. The file exists and the song still sings
-        // by the line, so nothing has been done for it yet.
-        std::fs::write(
-            audio.with_extension("words.json"),
-            r#"{"schema":"beatbyte.lyrics/1","lines":[
-              {"start":1.0,"end":2.0,"text":"la la","words":[
-                {"text":"la","start":1.0,"end":1.5,"estimated":true},
-                {"text":"la","start":1.5,"end":2.0,"estimated":true}]}]}"#,
-        )
-        .expect("fallen-back alignment");
-        let fell_back = load_entry(&version).expect("loads").expect("an entry");
-        assert!(
-            !fell_back.polish.aligned,
-            "a words.json that sings by the line is not word level"
-        );
-        assert_eq!(fell_back.polish.label(), "WORDS", "still owed");
-
-        // ...and now a real one.
-        std::fs::write(
-            audio.with_extension("words.json"),
-            r#"{"schema":"beatbyte.lyrics/1","lines":[
-              {"start":1.0,"end":2.0,"text":"la la","words":[
-                {"text":"la","start":1.0,"end":1.5},
-                {"text":"la","start":1.5,"end":2.0}]}]}"#,
-        )
-        .expect("alignment");
-        let done = load_entry(&version).expect("loads").expect("an entry");
-        assert!(done.polish.aligned && done.polish.is_done());
-        assert_eq!(done.polish.label(), "OK");
 
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1684,7 +1398,7 @@ mod migration_tests {
 mod document_scan_tests {
     use super::*;
     use beatbyte_chart::schema::ChartFile;
-    use beatbyte_library::build::{FolderFacts, LyricFacts, document_for};
+    use beatbyte_library::build::{FolderFacts, document_for};
     use beatbyte_library::{SongId, SourceKind, store};
 
     fn scratch(name: &str) -> PathBuf {
@@ -1728,7 +1442,6 @@ mod document_scan_tests {
             extension: Some("m4a".to_owned()),
             oldest_file_ms: 1_000,
             loudness: None,
-            lyrics: LyricFacts::default(),
             content_hash: None,
             tags: None,
             features: None,

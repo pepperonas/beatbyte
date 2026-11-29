@@ -10,7 +10,7 @@
  "tagline": "Your music. Five lanes. One stage.",
  "license": "MIT",
  "year": 2026,
- "asset_version": 3,
+ "asset_version": 4,
  "theme_source": "crates/beatbyte-game/src/palette.rs (BACKGROUND, SURFACE, BRAND, HYPE, LANES) and ui_kit.rs; the game's look block at the end of styles.css is hand-written and must survive a rebuild",
  "theme": {
   "bg": "#0b0b16",
@@ -117,18 +117,18 @@
  "content": {
   "meta": {
    "title": "BeatByte — Free Rhythm Game for Your Own Music",
-   "description": "A free, open-source five-lane rhythm game: import your own songs, get playable charts in four difficulties, sing along. macOS, Windows, Linux.",
+   "description": "A free, open-source five-lane rhythm game: import your own songs, get playable charts in four difficulties and play them on a 3D stage. macOS, Windows, Linux.",
    "og_title": "BeatByte — Your music. Five lanes. One stage.",
    "og_description": "Free, open-source five-lane rhythm game for macOS, Windows and Linux. Bring your own music; BeatByte charts it and puts it on a 3D stage.",
    "twitter_description": "Free, open-source five-lane rhythm game. Bring your own music; BeatByte charts it and puts it on a 3D stage.",
    "image_alt": "The BEATBYTE wordmark over three screens of the game: the song browser, a song in play on the 3D stage, and the results"
   },
-  "summary": "BeatByte is a free, open-source (MIT) five-lane rhythm game for macOS, Windows and Linux, written in Rust. It turns the player's own music files into playable charts in four difficulties, shows karaoke lyrics, runs on a 3D concert stage, and plays with a keyboard, gamepads or a guitar controller, for one to four local players. No song ships with the game; nothing is uploaded.",
+  "summary": "BeatByte is a free, open-source (MIT) five-lane rhythm game for macOS, Windows and Linux, written in Rust. It turns the player's own music files into playable charts in four difficulties, runs on a 3D concert stage, and plays with a keyboard, gamepads or a guitar controller, for one to four local players. No song ships with the game; nothing is uploaded.",
   "meta_fallback": "Newest release · macOS, Windows, Linux · free, MIT licence",
   "feature_list": [
    "Automatic charts from your own music in four difficulties",
    "Add a song by name (with yt-dlp installed)",
-   "Karaoke lyrics from lrclib or your own .lrc file",
+   "A preview of every song's notes before you play it",
    "3D concert stage with lights, crowd and effects",
    "Keyboard, gamepads and a native Guitar Hero X-plorer driver",
    "Left- and right-handed player profiles with a mirrored highway",
@@ -160,11 +160,11 @@
    "fr": "Votre musique. <br>Cinq couloirs."
   },
   "hero.lead": {
-   "en": "Drop in the songs you love — BeatByte charts them in four difficulties and puts you on a 3D stage with karaoke lyrics, a crowd and a light show. Keyboard, gamepad or guitar.",
-   "de": "Zieh deine Lieblingssongs hinein — BeatByte erstellt Charts in vier Schwierigkeitsgraden und stellt dich auf eine 3D-Bühne mit Karaoke-Lyrics, Publikum und Lichtshow. Tastatur, Gamepad oder Gitarre.",
-   "es": "Suelta las canciones que te gustan: BeatByte crea charts en cuatro dificultades y te sube a un escenario 3D con letras de karaoke, público y espectáculo de luces. Teclado, mando o guitarra.",
-   "it": "Trascina le canzoni che ami: BeatByte crea i chart in quattro difficoltà e ti porta su un palco 3D con testi karaoke, pubblico e giochi di luce. Tastiera, gamepad o chitarra.",
-   "fr": "Déposez vos morceaux préférés : BeatByte les transforme en partitions en quatre difficultés et vous place sur une scène 3D avec paroles karaoké, public et jeu de lumières. Clavier, manette ou guitare."
+   "en": "Drop in the songs you love — BeatByte charts them in four difficulties and puts you on a 3D stage with a crowd and a light show. Keyboard, gamepad or guitar.",
+   "de": "Zieh deine Lieblingssongs hinein — BeatByte erstellt Charts in vier Schwierigkeitsgraden und stellt dich auf eine 3D-Bühne mit Publikum und Lichtshow. Tastatur, Gamepad oder Gitarre.",
+   "es": "Suelta las canciones que te gustan: BeatByte crea charts en cuatro dificultades y te sube a un escenario 3D con público y espectáculo de luces. Teclado, mando o guitarra.",
+   "it": "Trascina le canzoni che ami: BeatByte crea i chart in quattro difficoltà e ti porta su un palco 3D con pubblico e giochi di luce. Tastiera, gamepad o chitarra.",
+   "fr": "Déposez vos morceaux préférés : BeatByte les transforme en partitions en quatre difficultés et vous place sur une scène 3D avec public et jeu de lumières. Clavier, manette ou guitare."
   },
   "pl.h": {
    "en": "Plays with",
@@ -199,18 +199,18 @@
    },
    {
     "t": {
-     "en": "Karaoke on the highway",
-     "de": "Karaoke über dem Highway",
-     "es": "Karaoke sobre la pista",
-     "it": "Karaoke sopra la pista",
-     "fr": "Karaoké au-dessus de la piste"
+     "en": "Know a song before you play it",
+     "de": "Den Song kennen, bevor du spielst",
+     "es": "Conoce la canción antes de tocarla",
+     "it": "Conosci il brano prima di suonarlo",
+     "fr": "Connaître le morceau avant de jouer"
     },
     "p": {
-     "en": "Press <code>L</code> and BeatByte fetches synced lyrics from lrclib’s open catalogue, or drop your own <code>.lrc</code>. The words fill in on the same clock the notes fall on; an optional local aligner times them word by word.",
-     "de": "Drück <code>L</code>, und BeatByte holt synchronisierte Lyrics aus dem offenen Katalog von lrclib — oder leg eine eigene <code>.lrc</code> dazu. Die Wörter füllen sich im selben Takt, in dem die Noten fallen; ein optionaler lokaler Aligner setzt sie Wort für Wort.",
-     "es": "Pulsa <code>L</code> y BeatByte trae letras sincronizadas del catálogo abierto de lrclib, o añade tu propio <code>.lrc</code>. Las palabras se rellenan con el mismo reloj con el que caen las notas; un alineador local opcional las ajusta palabra a palabra.",
-     "it": "Premi <code>L</code> e BeatByte recupera i testi sincronizzati dal catalogo aperto di lrclib, oppure aggiungi il tuo <code>.lrc</code>. Le parole si riempiono con lo stesso orologio con cui cadono le note; un allineatore locale opzionale le sincronizza parola per parola.",
-     "fr": "Appuyez sur <code>L</code> et BeatByte récupère des paroles synchronisées dans le catalogue ouvert de lrclib, ou ajoutez votre propre <code>.lrc</code>. Les mots se remplissent au même rythme que tombent les notes ; un aligneur local optionnel les cale mot par mot."
+     "en": "Rest on a song in the browser and its hook plays while the panel shows its notes on a small highway, in step with the music: the density of the whole song, its average and its peak notes per second, for the difficulty you picked.",
+     "de": "Bleib im Browser auf einem Song stehen: Sein Refrain läuft an, und daneben fallen seine Noten auf einem kleinen Highway im Takt der Musik. Dazu siehst du die Notendichte über den ganzen Song, den Durchschnitt und die Spitze in Noten pro Sekunde, für die gewählte Schwierigkeit.",
+     "es": "Detente sobre una canción en el navegador: suena su estribillo y el panel muestra sus notas en una pequeña pista, al compás de la música, con la densidad de toda la canción, su media y su pico de notas por segundo en la dificultad elegida.",
+     "it": "Fermati su un brano nel browser: parte il suo ritornello e il pannello mostra le note su una piccola pista, a tempo con la musica, con la densità dell’intero brano, la media e il picco di note al secondo per la difficoltà scelta.",
+     "fr": "Arrêtez-vous sur un morceau dans le navigateur : son refrain démarre et le panneau montre ses notes sur une petite piste, en rythme avec la musique, avec la densité de tout le morceau, sa moyenne et son pic de notes par seconde pour la difficulté choisie."
     }
    },
    {

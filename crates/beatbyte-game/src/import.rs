@@ -850,13 +850,6 @@ fn finish_import(
         .ok_or_else(|| "file has no name".to_owned())?;
     let audio_dest = folder.join(file_name);
     std::fs::copy(source, &audio_dest).map_err(|e| format!("cannot copy audio: {e}"))?;
-    // A .lrc beside the source travels with the song, so imported
-    // tracks keep their karaoke lyrics. Best-effort: a failed copy
-    // must not fail the import.
-    let lyric_source = source.with_extension("lrc");
-    if lyric_source.is_file() {
-        let _ = std::fs::copy(&lyric_source, audio_dest.with_extension("lrc"));
-    }
 
     let audio = beatbyte_audio::decode_file(&audio_dest).map_err(|e| e.to_string())?;
     // Free here, and only here: the song is already decoded for the
@@ -1021,7 +1014,6 @@ fn write_document(
         // first one: `imported_at` is written once.
         oldest_file_ms: now,
         loudness,
-        lyrics: beatbyte_library::folder::lyric_facts(audio, chart_path),
         // Here rather than in the background: the file has just been
         // copied, so it is already in the page cache, and a song
         // that arrives fingerprinted never needs visiting again.

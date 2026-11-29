@@ -8,7 +8,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BeatByte — Free Rhythm Game for Your Own Music</title>
-  <meta name="description" content="A free, open-source five-lane rhythm game: import your own songs, get playable charts in four difficulties, sing along. macOS, Windows, Linux.">
+  <meta name="description" content="A free, open-source five-lane rhythm game: import your own songs, get playable charts in four difficulties and play them on a 3D stage. macOS, Windows, Linux.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
   <meta name="author" content="Martin Pfeffer">
   <meta name="application-name" content="BeatByte">
@@ -17,9 +17,9 @@
   <meta name="color-scheme" content="dark">
   <meta name="format-detection" content="telephone=no">
   <link rel="canonical" href="https://beatbyte.celox.io/">
-  <link rel="icon" href="assets/mark.svg?v=3" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=3">
-  <link rel="preload" as="image" type="image/webp" imagesrcset="assets/hero-1400.webp?v=3 1400w, assets/hero-2400.webp?v=3 2400w" imagesizes="100vw">
+  <link rel="icon" href="assets/mark.svg?v=4" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=4">
+  <link rel="preload" as="image" type="image/webp" imagesrcset="assets/hero-1400.webp?v=4 1400w, assets/hero-2400.webp?v=4 2400w" imagesizes="100vw">
   <!-- For agents and tools: machine-readable facts about the app and its newest release. -->
   <link rel="ai-catalog" href="/.well-known/ai-catalog.json" type="application/json">
   <link rel="alternate" type="text/markdown" href="/llms.txt" title="BeatByte for LLMs and agents">
@@ -37,8 +37,8 @@
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:locale:alternate" content="it_IT">
   <meta property="og:locale:alternate" content="fr_FR">
-  <meta property="og:image" content="https://beatbyte.celox.io/assets/og.jpg?v=3">
-  <meta property="og:image:secure_url" content="https://beatbyte.celox.io/assets/og.jpg?v=3">
+  <meta property="og:image" content="https://beatbyte.celox.io/assets/og.jpg?v=4">
+  <meta property="og:image:secure_url" content="https://beatbyte.celox.io/assets/og.jpg?v=4">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -46,7 +46,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="BeatByte — Your music. Five lanes. One stage.">
   <meta name="twitter:description" content="Free, open-source five-lane rhythm game. Bring your own music; BeatByte charts it and puts it on a 3D stage.">
-  <meta name="twitter:image" content="https://beatbyte.celox.io/assets/og.jpg?v=3">
+  <meta name="twitter:image" content="https://beatbyte.celox.io/assets/og.jpg?v=4">
   <meta name="twitter:image:alt" content="The BEATBYTE wordmark over three screens of the game: the song browser, a song in play on the 3D stage, and the results">
 
   <script type="application/ld+json">
@@ -56,9 +56,9 @@
   "@type": "SoftwareApplication",
   "@id": "https://beatbyte.celox.io/#app",
   "name": "BeatByte",
-  "description": "BeatByte is a free, open-source (MIT) five-lane rhythm game for macOS, Windows and Linux, written in Rust. It turns the player's own music files into playable charts in four difficulties, shows karaoke lyrics, runs on a 3D concert stage, and plays with a keyboard, gamepads or a guitar controller, for one to four local players. No song ships with the game; nothing is uploaded.",
+  "description": "BeatByte is a free, open-source (MIT) five-lane rhythm game for macOS, Windows and Linux, written in Rust. It turns the player's own music files into playable charts in four difficulties, runs on a 3D concert stage, and plays with a keyboard, gamepads or a guitar controller, for one to four local players. No song ships with the game; nothing is uploaded.",
   "url": "https://beatbyte.celox.io/",
-  "image": "https://beatbyte.celox.io/assets/og.jpg?v=3",
+  "image": "https://beatbyte.celox.io/assets/og.jpg?v=4",
   "operatingSystem": "macOS 11+, Windows 10/11 (64-bit), Linux x86_64",
   "applicationCategory": "GameApplication",
   "downloadUrl": "https://beatbyte.celox.io/download",
@@ -92,7 +92,7 @@
   "featureList": [
    "Automatic charts from your own music in four difficulties",
    "Add a song by name (with yt-dlp installed)",
-   "Karaoke lyrics from lrclib or your own .lrc file",
+   "A preview of every song's notes before you play it",
    "3D concert stage with lights, crowd and effects",
    "Keyboard, gamepads and a native Guitar Hero X-plorer driver",
    "Left- and right-handed player profiles with a mirrored highway",
@@ -205,18 +205,18 @@
 ]
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=3">
-  <script src="i18n.js?v=3" defer></script>
-  <script src="app.js?v=3" defer></script>
-  <script src="changelog.js?v=3" defer></script>
-  <script src="webmcp.js?v=3" defer></script>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script src="i18n.js?v=4" defer></script>
+  <script src="app.js?v=4" defer></script>
+  <script src="changelog.js?v=4" defer></script>
+  <script src="webmcp.js?v=4" defer></script>
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
 
   <header class="bar">
     <a class="brand" href="#top" aria-label="BeatByte">
-      <img src="assets/mark.svg?v=3" alt="" width="28" height="28">
+      <img src="assets/mark.svg?v=4" alt="" width="28" height="28">
       <span>BeatByte</span>
     </a>
     <nav class="bar-links" aria-label="Main">
@@ -249,15 +249,15 @@
     <section class="hero" id="top">
       <picture class="hero-bg" aria-hidden="true">
         <source type="image/webp" sizes="100vw"
-                srcset="assets/hero-1400.webp?v=3 1400w, assets/hero-2400.webp?v=3 2400w">
-        <img src="assets/hero.jpg?v=3" alt="" width="2912" height="1440" fetchpriority="high">
+                srcset="assets/hero-1400.webp?v=4 1400w, assets/hero-2400.webp?v=4 2400w">
+        <img src="assets/hero.jpg?v=4" alt="" width="2912" height="1440" fetchpriority="high">
       </picture>
       <div class="hero-scrim" aria-hidden="true"></div>
 
       <div class="hero-content">
         <p class="kicker" data-i18n="hero.kicker">Rhythm game · Open source · Free</p>
         <h1 data-i18n="hero.title">Your music. <br>Five lanes.</h1>
-        <p class="lead" data-i18n="hero.lead">Drop in the songs you love — BeatByte charts them in four difficulties and puts you on a 3D stage with karaoke lyrics, a crowd and a light show. Keyboard, gamepad or guitar.</p>
+        <p class="lead" data-i18n="hero.lead">Drop in the songs you love — BeatByte charts them in four difficulties and puts you on a 3D stage with a crowd and a light show. Keyboard, gamepad or guitar.</p>
 
         <div class="cta">
           <a class="btn primary" id="dl" href="/download" aria-describedby="dl-meta">
@@ -290,8 +290,8 @@
           <p data-i18n="f1.p">MP3, M4A, FLAC, OGG or WAV: BeatByte analyses tempo, beats and onsets and builds a playable chart in Easy, Medium, Hard and Expert. Drop a folder on the window and it watches it for new tracks.</p>
         </article>
         <article class="card">
-          <h3 data-i18n="f2.t">Karaoke on the highway</h3>
-          <p data-i18n="f2.p">Press <code>L</code> and BeatByte fetches synced lyrics from lrclib’s open catalogue, or drop your own <code>.lrc</code>. The words fill in on the same clock the notes fall on; an optional local aligner times them word by word.</p>
+          <h3 data-i18n="f2.t">Know a song before you play it</h3>
+          <p data-i18n="f2.p">Rest on a song in the browser and its hook plays while the panel shows its notes on a small highway, in step with the music: the density of the whole song, its average and its peak notes per second, for the difficulty you picked.</p>
         </article>
         <article class="card">
           <h3 data-i18n="f3.t">A stage, not a backdrop</h3>

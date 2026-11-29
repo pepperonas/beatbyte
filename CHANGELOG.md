@@ -14,6 +14,33 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.0] - 2026-11-29
+
+### Removed
+
+- **Lyrics are gone from the game.** The feature went unused, so all of
+  it leaves: the karaoke line above the highway, FETCH LYRICS (`L`) and
+  ALIGN LYRICS (`K`) in the song browser, the lyrics rating and the
+  lyrics part of a song's state line, the five settings rows (LYRICS,
+  LYRICS SIZE, LYRICS LEAD-IN, LYRICS OFFSET, LYRICS MODEL), the lyric
+  offset in the pause menu, the lookup a song import ran, and the
+  `align`, `lyrics-check` and `lyrics-eval` commands of `beatbyte-cli`
+  with the `beatbyte-lyrics` crate and its 378 MB model entry.
+  `.lrc` and `words.json` files already beside your songs are left
+  where they are and no longer read; lyric ratings already in
+  `ratings.json` stay in the file. Singing with the microphone stays,
+  now without words under the notes.
+- The harness switches `BEATBYTE_AUTOPILOT_ALIGN`,
+  `BEATBYTE_AUTOPILOT_MODEL`, `BEATBYTE_LYRICS_CORPUS` and
+  `BEATBYTE_LYRICS_EVAL_REPORT`.
+
+### Changed
+
+- The song search still asks lrclib.net how long a song is, with artist
+  and title only, so that a recording of another edit is turned away
+  before it is fetched. Nothing else is read from the answer.
+- The settings category LYRICS & VOCALS is now VOCALS.
+
 ## [0.19.17] - 2026-11-29
 
 ### Changed

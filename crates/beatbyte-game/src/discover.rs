@@ -1,7 +1,7 @@
 //! Finding a song on the internet and bringing it home.
 //!
 //! Type a name in the song browser and this looks it up: the
-//! catalogue for the canonical artist, title, length and lyrics, then
+//! catalogue for the canonical artist, title and length, then
 //! recordings to chart from. What comes back goes through the same
 //! [`crate::import`] pipeline a dropped file does — one way for a
 //! song to enter the library, not two.
@@ -29,7 +29,7 @@
 //! times.
 //!
 //! **On the metadata** ([`rank_by_metadata`]): the catalogue knows how
-//! long the song is, and [`crate::lyrics_fetch::duration_fits`] — the
+//! long the song is, and [`crate::song_length::duration_fits`] — the
 //! rule written after a remix was handed the original's stamps —
 //! throws out every candidate that is a different edit. What is left
 //! is ordered by what a title says about itself: a live take, a
@@ -38,11 +38,9 @@
 //!
 //! **On the audio** ([`judge`]), for the leader only: the
 //! instruments this project already carries. `loudness::measure_file`
-//! knows a video rip by its spectrum, the analyzer reports how sure
-//! it is of the tempo, and — with `ml` and a `.lrc` — the aligner's
-//! own evidence says whether this recording sings these words at all.
-//! Fail, and the next candidate gets its turn. That is what "the
-//! version that matches the lyrics and charts well" means here, and
+//! knows a video rip by its spectrum, and the analyzer reports how
+//! sure it is of the tempo. Fail, and the next candidate gets its
+//! turn. That is what "the version that charts well" means here, and
 //! all of it is measured rather than believed.
 //!
 //! # The optional AI
@@ -61,7 +59,7 @@ use std::process::Command;
 
 use beatbyte_audio::Analyzer;
 
-use crate::lyrics_fetch::duration_fits;
+use crate::song_length::duration_fits;
 
 /// The program that searches and fetches. Looked up on `PATH`.
 pub const FETCH_TOOL: &str = "yt-dlp";
@@ -104,8 +102,6 @@ pub enum Phase {
     Fetch,
     /// Measuring what came down.
     Measure,
-    /// Looking the lyrics up.
-    Lyrics,
     /// Charting it — the longest step by far.
     Chart,
     /// Over, one way or the other.
@@ -129,7 +125,6 @@ impl Phase {
             Phase::Ask => 0.10,
             Phase::Fetch => 0.16,
             Phase::Measure => 0.42,
-            Phase::Lyrics => 0.60,
             Phase::Chart => 0.66,
             Phase::Done => 1.0,
         }
@@ -145,8 +140,7 @@ impl Phase {
             Phase::Search => Phase::Ask.progress(),
             Phase::Ask => Phase::Fetch.progress(),
             Phase::Fetch => Phase::Measure.progress(),
-            Phase::Measure => Phase::Lyrics.progress(),
-            Phase::Lyrics => Phase::Chart.progress(),
+            Phase::Measure => Phase::Chart.progress(),
             Phase::Chart | Phase::Done => 1.0,
         }
     }
@@ -387,9 +381,8 @@ pub fn parse_candidates(stdout: &str) -> Vec<Candidate> {
 
 /// Whether a candidate can be the same edit as the catalogue's.
 ///
-/// With a catalogue length, [`duration_fits`] decides — the same rule
-/// the lyrics lookup uses, so a recording accepted here is one whose
-/// stamps will fit. Without one, length says nothing and everything
+/// With a catalogue length, [`duration_fits`] decides, so a recording
+/// accepted here is the edit the catalogue knows. Without one, length says nothing and everything
 /// passes. Pure — tested.
 #[must_use]
 pub fn plausible(candidate: &Candidate, catalogue_s: Option<f64>) -> bool {
@@ -799,7 +792,7 @@ pub fn judge(quality_ok: bool, quality_note: &str, tempo_confidence: f64) -> Ver
 ///
 /// `(Official Music Video)`, `[HD]`, `(Lyrics)` — none of it is the
 /// song's name, and all of it ends up in the folder name and in the
-/// question the lyrics catalogue is asked. Pure — tested.
+/// question the catalogue is asked. Pure — tested.
 #[must_use]
 pub fn clean_title(title: &str) -> String {
     let mut out = String::with_capacity(title.len());
@@ -910,7 +903,7 @@ pub struct Found {
     pub folder: Option<std::path::PathBuf>,
 }
 
-/// lyrics, chart it.
+/// Find a recording, fetch it, measure it, chart it.
 ///
 /// Every step reports through `say` so the panel can show where it
 /// is — a minute of silence and a finished song is not a state
@@ -944,7 +937,7 @@ pub fn discover(query: &str, backend: &Backend, say: &dyn Fn(Step)) -> Result<Fo
             Phase::Look,
             format!("looking up \"{typed_title}\"..."),
         ));
-        crate::lyrics_fetch::catalogue_duration(&typed_artist, &typed_title)
+        crate::song_length::catalogue_duration(&typed_artist, &typed_title)
     };
 
     // A finished chart first: one a person made, or the game's own,
@@ -1031,20 +1024,6 @@ pub fn discover(query: &str, backend: &Backend, say: &dyn Fn(Step)) -> Result<Fo
                         audio
                     }
                 };
-                // The lyrics before the import, so the `.lrc` beside
-                // the fetched file travels with it: `import_song`
-                // already carries one along, and that is the path a
-                // dropped file takes too.
-                say(Step::new(
-                    Phase::Lyrics,
-                    format!("looking up lyrics for \"{title}\"..."),
-                ));
-                let words = crate::lyrics_fetch::fetch_and_cache(
-                    &artist,
-                    &title,
-                    duration_of(&audio),
-                    &audio,
-                );
                 say(Step::new(Phase::Chart, format!("charting \"{title}\"...")));
                 let imported = crate::import::import_fetched(
                     &audio,
@@ -1062,7 +1041,7 @@ pub fn discover(query: &str, backend: &Backend, say: &dyn Fn(Step)) -> Result<Fo
                 let _ = std::fs::remove_file(&audio);
                 let _ = std::fs::remove_file(audio.with_extension("lrc"));
                 return Ok(Found {
-                    line: finished_line(&title, &words, imported.as_deref()),
+                    line: finished_line(&title, imported.as_deref()),
                     folder,
                 });
             }
@@ -1118,11 +1097,6 @@ fn discover_target(id: &str, say: &dyn Fn(Step)) -> Result<Found, String> {
             audio
         }
     };
-    say(Step::new(
-        Phase::Lyrics,
-        format!("looking up lyrics for \"{title}\"..."),
-    ));
-    let words = crate::lyrics_fetch::fetch_and_cache(&artist, &title, duration_of(&audio), &audio);
     say(Step::new(Phase::Chart, format!("charting \"{title}\"...")));
     let imported = crate::import::import_fetched(
         &audio,
@@ -1143,7 +1117,7 @@ fn discover_target(id: &str, say: &dyn Fn(Step)) -> Result<Found, String> {
         bevy::log::info!("discover: kept anyway — {}", verdict.reason);
     }
     Ok(Found {
-        line: finished_line(&title, &words, imported.as_deref()),
+        line: finished_line(&title, imported.as_deref()),
         folder,
     })
 }
@@ -1205,38 +1179,16 @@ fn rename_to_song(audio: &Path, artist: &str, title: &str) -> Result<PathBuf, St
         return Ok(named);
     }
     std::fs::rename(audio, &named).map_err(|error| format!("{error}"))?;
-    // The lyrics land beside the audio, so they travel with it.
-    let from = audio.with_extension("lrc");
-    if from.is_file() {
-        let _ = std::fs::rename(&from, named.with_extension("lrc"));
-    }
     Ok(named)
 }
 
 /// The line the panel ends on. Pure — tested.
 #[must_use]
-pub fn finished_line(
-    title: &str,
-    words: &crate::lyrics_fetch::Outcome,
-    warning: Option<&str>,
-) -> String {
-    let lyrics = match words {
-        crate::lyrics_fetch::Outcome::Synced(_) => "with lyrics",
-        crate::lyrics_fetch::Outcome::PlainOnly => "lyrics untimed",
-        crate::lyrics_fetch::Outcome::NotFound => "no lyrics found",
-        crate::lyrics_fetch::Outcome::Failed(_) => "lyrics lookup failed",
-    };
+pub fn finished_line(title: &str, warning: Option<&str>) -> String {
     match warning {
-        Some(warning) => format!("added \"{title}\" - {lyrics} - {warning}"),
-        None => format!("added \"{title}\" - {lyrics}"),
+        Some(warning) => format!("added \"{title}\" - {warning}"),
+        None => format!("added \"{title}\""),
     }
-}
-
-/// How long a fetched file actually is, by decoding it.
-fn duration_of(audio: &Path) -> Option<f64> {
-    beatbyte_audio::decode_file(audio)
-        .ok()
-        .map(|data| data.duration_s())
 }
 
 /// Measure a fetched recording with the instruments already here.
@@ -1263,9 +1215,8 @@ fn measure(audio: &Path) -> Result<Verdict, String> {
 /// How long the overlay stays up after a search ends.
 pub const LINGER_S: f32 = 6.0;
 
-/// The in-flight song search. One at a time, for the reason the
-/// lyrics lookup is: the browser is not a place to start a dozen
-/// downloads by holding a key.
+/// The in-flight song search. One at a time: the browser is not a
+/// place to start a dozen downloads by holding a key.
 ///
 /// It lives here rather than in the browser because it outlives it.
 /// Registered on the browser's own systems, the poll stopped the
@@ -1768,7 +1719,6 @@ mod tests {
             Phase::Ask,
             Phase::Fetch,
             Phase::Measure,
-            Phase::Lyrics,
             Phase::Chart,
             Phase::Done,
         ];

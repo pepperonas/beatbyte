@@ -9,7 +9,7 @@ file wins over habit; the roadmap wins over improvisation.
 
 **BeatByte** — an original five-lane rhythm game in **Rust + Bevy
 0.19** (repo `pepperonas/beatbyte`, MIT, © 2026 Martin Pfeffer, public).
-A Cargo workspace of fifteen crates plus a thin launcher (map below);
+A Cargo workspace of fourteen crates plus a thin launcher (map below);
 all logic lives in the crates. UI language is English; the game is
 fully keyboard/gamepad driven.
 
@@ -32,8 +32,6 @@ that may touch Bevy (the full layering and its invariants:
   `EditorSession` with undo/redo.
 - **`beatbyte-ml`** (—) — the local ONNX runtime: compiled-in
   registry, verified store, inference. Behind the `ml` feature.
-- **`beatbyte-lyrics`** (ml, audio) — forced alignment of lyrics the
-  player already has → `words.json`.
 - **`beatbyte-meter`** (ml, audio, core) — beats and downbeats from
   the Beat This! model pair.
 - **`beatbyte-poly`** (ml, audio) — which notes were struck together:
@@ -92,7 +90,7 @@ that may touch Bevy (the full layering and its invariants:
   exactly one place, read-only, and nothing decides from it).
 
 `beatbyte-game` is by far the largest crate. `src/gameplay/` is the
-playing screen (input, notes, HUD, lyrics, 3D stage, light show); the
+playing screen (input, notes, HUD, 3D stage, light show); the
 files beside it are roughly one screen each; `ui_kit.rs` owns the
 shared look. Screens are `AppState` variants (`states.rs`), and
 gameplay is split further by `PlayState` (Playing / Paused / Outro).
@@ -192,7 +190,8 @@ notes. See `docs/audio/song-chart-prototype.md`.
 - [`docs/development/harness.md`](docs/development/harness.md) — every
   `BEATBYTE_*` switch (a test enforces that the list stays complete)
 - `docs/gameplay/`, `docs/audio/`, `docs/chart-format/`,
-  `docs/lyrics/`, `docs/ui/`, `docs/releases/` — the living specs
+  `docs/ui/`, `docs/releases/` — the living specs
+  (`docs/lyrics/` is archived research: lyrics left the game in 0.20.0)
 - [`docs/perf/`](docs/perf/) — the bench (`tools/bench.sh`), how to
   measure, and the baseline of both Macs
 - `website/` — the product page at https://beatbyte.celox.io,
@@ -281,11 +280,7 @@ tech writer, release manager. Operate accordingly:
   fetch), a download happens only on the user's explicit action and
   is verified against a pinned size + SHA-256 before it exists. No
   model weights in the repository, not even toy ones: the ML tests
-  hand-encode their ONNX graph. `beatbyte-lyrics` sits on `ml` and
-  `audio` (no Bevy, no chart): transcript → emissions → one Viterbi
-  → `words.json`; its Viterbi is pure and pinned on synthetic
-  emissions, and a self-check (align the model's own greedy words)
-  is the way to tell a pipeline bug from a hard mix.
+  hand-encode their ONNX graph.
   `beatbyte-meter` sits on `ml`, `audio` and `core` (no Bevy, no
   chart): audio → the Beat This! pair → beats and downbeats into a
   `SongAnalysis` under a policy the corpus chose (ADR-0015); its
@@ -552,6 +547,13 @@ Local packaging:
 
 ## Hard-won gotchas
 
+- **Lyrics left the game in 0.20.0** (user: the feature was unused).
+  The display, the lookup, the aligner and the `beatbyte-lyrics` crate
+  are gone; `.lrc` and `words.json` files in song folders are left
+  alone and ignored. The gotchas below that speak of alignment, the
+  LYRICS MODEL row or `lyrics-eval` are history — the lessons in them
+  still hold, the code does not exist.
+
 - **The product page froze on the last release that matched its
   patterns, and nothing said so.** The download patterns in
   `website/site.json` allowed `[0-9.]*` as the version; v0.19.0-beta.1
@@ -689,12 +691,10 @@ Local packaging:
   carries `--features ml`.** `ml` is NOT a default feature (ADR-0013:
   the default is the offline game, and the shipped releases turn it
   on). A plain `cargo build --release -p beatbyte` therefore replaces
-  the player's binary with a LESSER one: ALIGN answers "this build
-  has no aligner", the lyrics-model row says NOT IN THIS BUILD, and
-  the 450 MB of models already on the machine become unreachable.
-  Rebuilding their binary means
-  `cargo build --release -p beatbyte --features ml` — measured, not
-  assumed: `ls target/release/deps | grep -c beatbyte_lyrics` is 0
+  the player's binary with a LESSER one: the meter and the models
+  already on the machine become unreachable. Rebuilding their binary
+  means `cargo build --release -p beatbyte --features ml` — measured,
+  not assumed: `ls target/release/deps | grep -c beatbyte_meter` is 0
   without it. Cost an evening's confusion once, reported as a bug in
   the game.
 - **Never leave an experimental build there.** During an A/B bisect the half-reverted

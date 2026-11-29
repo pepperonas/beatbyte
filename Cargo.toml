@@ -10,7 +10,6 @@ members = [
     "crates/beatbyte-cli",
     "crates/beatbyte-editor",
     "crates/beatbyte-ml",
-    "crates/beatbyte-lyrics",
     "crates/beatbyte-meter",
     "crates/beatbyte-poly",
     "crates/beatbyte-telemetry",
@@ -20,7 +19,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.19.17"
+version = "0.20.0"
 edition = "2024"
 license = "MIT"
 authors = ["Martin Pfeffer"]
@@ -32,21 +31,20 @@ categories = ["games"]
 
 [workspace.dependencies]
 # Internal crates
-beatbyte-core = { path = "crates/beatbyte-core", version = "0.19.17" }
-beatbyte-catalogue = { path = "crates/beatbyte-catalogue", version = "0.19.17" }
-beatbyte-encore = { path = "crates/beatbyte-encore", version = "0.19.17" }
-beatbyte-chart = { path = "crates/beatbyte-chart", version = "0.19.17" }
-beatbyte-audio = { path = "crates/beatbyte-audio", version = "0.19.17" }
-beatbyte-game = { path = "crates/beatbyte-game", version = "0.19.17" }
-beatbyte-cli = { path = "crates/beatbyte-cli", version = "0.19.17" }
-beatbyte-editor = { path = "crates/beatbyte-editor", version = "0.19.17" }
-beatbyte-ml = { path = "crates/beatbyte-ml", version = "0.19.17" }
-beatbyte-lyrics = { path = "crates/beatbyte-lyrics", version = "0.19.17" }
-beatbyte-meter = { path = "crates/beatbyte-meter", version = "0.19.17" }
-beatbyte-poly = { path = "crates/beatbyte-poly", version = "0.19.17" }
-beatbyte-telemetry = { path = "crates/beatbyte-telemetry", version = "0.19.17" }
-beatbyte-library = { path = "crates/beatbyte-library", version = "0.19.17" }
-beatbyte-sync = { path = "crates/beatbyte-sync", version = "0.19.17" }
+beatbyte-core = { path = "crates/beatbyte-core", version = "0.20.0" }
+beatbyte-catalogue = { path = "crates/beatbyte-catalogue", version = "0.20.0" }
+beatbyte-encore = { path = "crates/beatbyte-encore", version = "0.20.0" }
+beatbyte-chart = { path = "crates/beatbyte-chart", version = "0.20.0" }
+beatbyte-audio = { path = "crates/beatbyte-audio", version = "0.20.0" }
+beatbyte-game = { path = "crates/beatbyte-game", version = "0.20.0" }
+beatbyte-cli = { path = "crates/beatbyte-cli", version = "0.20.0" }
+beatbyte-editor = { path = "crates/beatbyte-editor", version = "0.20.0" }
+beatbyte-ml = { path = "crates/beatbyte-ml", version = "0.20.0" }
+beatbyte-meter = { path = "crates/beatbyte-meter", version = "0.20.0" }
+beatbyte-poly = { path = "crates/beatbyte-poly", version = "0.20.0" }
+beatbyte-telemetry = { path = "crates/beatbyte-telemetry", version = "0.20.0" }
+beatbyte-library = { path = "crates/beatbyte-library", version = "0.20.0" }
+beatbyte-sync = { path = "crates/beatbyte-sync", version = "0.20.0" }
 
 # Engine ("wav" lets bevy_audio play our procedurally generated SFX;
 # "serialize" gives input types serde for the persisted bindings table)
@@ -97,8 +95,7 @@ rten-tensor = "0.26"
 # Integrity of downloaded model files.
 sha2 = "0.11"
 
-# HTTP for the lyrics lookup. Same crate and major version the
-# proven implementation in inspector-rust uses; blocking by design
+# HTTP for the catalogue and song lookups. Blocking by design
 # (the call runs on the async compute pool, never the frame thread).
 ureq = { version = "2", features = ["tls"] }
 

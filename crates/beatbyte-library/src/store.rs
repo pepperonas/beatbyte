@@ -61,7 +61,7 @@ pub fn save(dir: &Path, doc: &SongDoc) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::build::{Built, FolderFacts, LyricFacts, document_for};
+    use crate::build::{Built, FolderFacts, document_for};
     use crate::{SongId, SourceKind};
 
     fn folder() -> (tempdir::TempDir, FolderFacts<'static>) {
@@ -74,7 +74,6 @@ mod tests {
             extension: Some("m4a".to_owned()),
             oldest_file_ms: 1_700_000_000_000,
             loudness: None,
-            lyrics: LyricFacts::default(),
             content_hash: None,
             tags: None,
             features: None,

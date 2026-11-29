@@ -15,7 +15,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModelSpec {
     /// Stable id, also the folder name under the store: lowercase,
-    /// `[a-z0-9-]`, e.g. `wav2vec2-base-960h`.
+    /// `[a-z0-9-]`, e.g. `beat-this-small`.
     pub id: &'static str,
     /// The file name inside that folder.
     pub file: &'static str,
@@ -30,23 +30,6 @@ pub struct ModelSpec {
     /// One line on what the model is for.
     pub purpose: &'static str,
 }
-
-/// The English CTC acoustic model the lyric aligner runs on
-/// (`beatbyte-lyrics`): `facebook/wav2vec2-base-960h` (Apache-2.0),
-/// as the ONNX export published by Xenova for Transformers.js
-/// (repository `Xenova/wav2vec2-base-960h`, `onnx/model.onnx`,
-/// repo revision a19f851), re-hosted unchanged as a release asset of
-/// this project so the URL, size and hash are pinned here. 32-token
-/// character vocabulary, 16 kHz input, 20 ms frames.
-pub const WAV2VEC2_BASE_960H: ModelSpec = ModelSpec {
-    id: "wav2vec2-base-960h",
-    file: "model.onnx",
-    url: "https://github.com/pepperonas/beatbyte/releases/download/models-v1/wav2vec2-base-960h.onnx",
-    bytes: 377_887_594,
-    sha256: "e46614273f03ff4b87923a965e417fa72004825522cb007c9c25633b8475490d",
-    licence: "Apache-2.0",
-    purpose: "English CTC acoustic model for word-level lyric alignment",
-};
 
 /// The Beat This! log-mel front end (Foscarin, Schlüter & Widmer,
 /// ISMIR 2024 — code and published weights MIT, Institute of
@@ -117,13 +100,7 @@ pub const BASIC_PITCH: ModelSpec = ModelSpec {
 };
 
 /// Every model this build can install.
-pub const REGISTRY: &[ModelSpec] = &[
-    WAV2VEC2_BASE_960H,
-    BEAT_THIS_MEL,
-    BEAT_THIS_SMALL,
-    BEAT_THIS,
-    BASIC_PITCH,
-];
+pub const REGISTRY: &[ModelSpec] = &[BEAT_THIS_MEL, BEAT_THIS_SMALL, BEAT_THIS, BASIC_PITCH];
 
 /// Look a model up by id.
 #[must_use]

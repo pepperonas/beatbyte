@@ -12,7 +12,6 @@ use beatbyte_chart::{ChartFile, GenerateMeta, Severity, generate_chart};
 use clap::{Parser, Subcommand};
 
 #[cfg(feature = "ml")]
-mod align;
 mod bridge;
 mod chart_check;
 mod classic;
@@ -22,7 +21,6 @@ mod history;
 mod library;
 mod loudness;
 #[cfg(feature = "ml")]
-mod lyrics_eval;
 #[cfg(feature = "ml")]
 mod models;
 mod players;
@@ -663,105 +661,6 @@ enum Command {
         #[arg(long)]
         mix: bool,
     },
-    /// Word- and letter-level timing for known lyrics, force-aligned
-    /// against the song's own audio (built with `--features ml`;
-    /// needs `models install wav2vec2-base-960h`). Writes
-    /// `<audio stem>.words.json` beside the audio.
-    #[cfg(feature = "ml")]
-    Align {
-        /// The song (wav/ogg/flac/mp3/m4a).
-        audio: PathBuf,
-        /// The lyrics: an `.lrc` (stamps are stripped and, if present,
-        /// compared against) or plain text.
-        lyrics: PathBuf,
-        /// Where to write the alignment instead of beside the audio.
-        #[arg(long)]
-        out: Option<PathBuf>,
-        /// Skip the confidence gate: write what the aligner produced,
-        /// with no word marked estimated and no line-level fallback.
-        #[arg(long)]
-        raw: bool,
-        /// Listen to this file instead of the song: a vocal stem an
-        /// external separator wrote from the song, on the song's own
-        /// timeline (`beatbyte-cli decode` is the reference for it).
-        /// The song itself still supplies the hash and the length the
-        /// result is checked against.
-        #[arg(long)]
-        vocals: Option<PathBuf>,
-        /// With `--vocals`: what produced the stem, recorded as the
-        /// result's provenance (e.g. `demucs:htdemucs`).
-        #[arg(long, default_value = "external")]
-        separator: String,
-        /// Write only when the new alignment outranks the one already
-        /// beside the audio (verdict first, then how much of the song
-        /// the model heard); otherwise keep the file and say so.
-        #[arg(long)]
-        keep_better: bool,
-        /// The plain forced alignment: do not confine the words to the
-        /// source's line stamps. A diagnostic — the game always
-        /// anchors — for when the stamps themselves are in question.
-        #[arg(long)]
-        no_anchors: bool,
-    },
-    /// A song with a click on every aligned word, so an alignment can
-    /// be judged by ear: writes `<audio stem>.check.wav` and prints
-    /// the word sheet (built with `--features ml`).
-    #[cfg(feature = "ml")]
-    LyricsCheck {
-        /// The song.
-        audio: PathBuf,
-        /// Its alignment (default: `<audio stem>.words.json`).
-        #[arg(long)]
-        words: Option<PathBuf>,
-        /// Where to write the check track.
-        #[arg(long)]
-        out: Option<PathBuf>,
-    },
-    /// Measure the aligner against word-level ground truth (the
-    /// JamendoLyrics MultiLang layout): AAE, PCO@0.1, PCO@0.3 per
-    /// song, per language and over all; `--out` writes the JSON
-    /// report the regression test reads (built with `--features ml`).
-    #[cfg(feature = "ml")]
-    LyricsEval {
-        /// The corpus root (default: `BEATBYTE_LYRICS_CORPUS`).
-        #[arg(long)]
-        corpus: Option<PathBuf>,
-        /// Where to write the JSON report.
-        #[arg(long)]
-        out: Option<PathBuf>,
-        /// Evaluate at most this many songs.
-        #[arg(long)]
-        limit: Option<usize>,
-        /// Only songs of this language (as the corpus names it).
-        #[arg(long)]
-        language: Option<String>,
-        /// Measure the raw aligner instead of the gated pipeline.
-        #[arg(long)]
-        raw: bool,
-        /// Hand the corpus's line annotations to the aligner as a
-        /// source's line stamps — the game's real case, which the
-        /// corpus itself does not present.
-        #[arg(long)]
-        anchors: bool,
-        /// With `--anchors`: wobble each stamp by up to this many
-        /// seconds, so the measurement is about a real source rather
-        /// than about ground truth handed in through the back door.
-        #[arg(long)]
-        jitter: Option<f64>,
-        /// With `--anchors`: put every stamp on another master by
-        /// this many seconds.
-        #[arg(long)]
-        shift: Option<f64>,
-        /// With `--anchors`: how far outside its own line a word may
-        /// still land (default 4 s).
-        #[arg(long)]
-        tolerance: Option<f64>,
-        /// Listen to vocal stems instead of the mixes: for each song
-        /// `<dir>/<song>/vocals.wav` (the layout a separator writes
-        /// per input). A song without a stem is skipped, and said.
-        #[arg(long)]
-        vocals_dir: Option<PathBuf>,
-    },
 }
 
 /// What to do with the local models.
@@ -1055,45 +954,6 @@ fn main() -> ExitCode {
         ),
         Command::Demo { out_dir } => demo(&out_dir),
         Command::Decode { audio, out } => decode(&audio, out),
-        #[cfg(feature = "ml")]
-        Command::Align {
-            audio,
-            lyrics,
-            out,
-            raw,
-            vocals,
-            separator,
-            keep_better,
-            no_anchors,
-        } => align::run(
-            &audio,
-            &lyrics,
-            align::Args {
-                out,
-                raw,
-                vocals,
-                separator,
-                keep_better,
-                no_anchors,
-            },
-        ),
-        #[cfg(feature = "ml")]
-        Command::LyricsEval {
-            corpus,
-            out,
-            limit,
-            language,
-            raw,
-            anchors,
-            jitter,
-            shift,
-            tolerance,
-            vocals_dir,
-        } => lyrics_eval::run(
-            corpus, out, limit, language, raw, anchors, jitter, shift, tolerance, vocals_dir,
-        ),
-        #[cfg(feature = "ml")]
-        Command::LyricsCheck { audio, words, out } => lyrics_eval::check(&audio, words, out),
         #[cfg(feature = "ml")]
         Command::Poly {
             folder,

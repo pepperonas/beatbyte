@@ -9,7 +9,7 @@
 //! Now: a search line that is always there, one sort line, a list with
 //! one two-line row per SONG (its versions are a choice, not rows), and
 //! beside it a panel that says everything about the selected song —
-//! difficulty, versions, best, lyrics and chart state. The tools live
+//! difficulty, versions, best and chart state. The tools live
 //! in one action menu ([`crate::song_select::ActionMenu`]).
 //!
 //! This module only draws. What the keys do, and what every tool does,
@@ -99,7 +99,7 @@ pub struct VersionRow;
 /// A version chip: the member (library index) it chooses.
 #[derive(Component)]
 pub struct VersionChip(pub usize);
-/// The panel's state line (lyrics, chart, audio).
+/// The panel's state line (chart, audio).
 #[derive(Component)]
 pub struct PanelStatus;
 /// The panel beside the list (its height follows the list's).
@@ -143,12 +143,11 @@ pub struct RatingStar(pub usize, pub u8);
 #[derive(Component)]
 pub struct RowStar(pub usize);
 
-/// The three ratings, in their order on screen: the field in
+/// The two ratings, in their order on screen: the field in
 /// `ratings.json` and the label.
-pub const RATING_FIELDS: [(&str, &str); 3] = [
+pub const RATING_FIELDS: [(&str, &str); 2] = [
     (beatbyte_sync::ratings::SONG, "SONG"),
     (beatbyte_sync::ratings::CHART, "CHART"),
-    (beatbyte_sync::ratings::LYRICS, "LYRICS"),
 ];
 
 /// Which rating line `Ctrl/Cmd+0`–`5` sets (`Ctrl/Cmd+Up/Down` moves
@@ -297,14 +296,9 @@ pub fn bests_line(entry: &SongEntry, best: impl Fn(Difficulty) -> Option<f64>) -
         .join("   ")
 }
 
-/// The state line: lyrics, chart and audio, in words. Pure — tested.
+/// The state line: chart and audio, in words. Pure — tested.
 #[must_use]
 pub fn status_line(entry: &SongEntry) -> String {
-    let lyrics = match entry.polish.lyrics_mark() {
-        crate::library::LyricsMark::None => "NO LYRICS",
-        crate::library::LyricsMark::Line => "LYRICS BY LINE",
-        crate::library::LyricsMark::Word => "LYRICS WORD BY WORD",
-    };
     let chart = match entry.polish.chart_mark() {
         crate::library::ChartMark::Draft => "FIRST CHART".to_owned(),
         crate::library::ChartMark::Redesigned(v) => format!("CHART REV {v}"),
@@ -313,7 +307,7 @@ pub fn status_line(entry: &SongEntry) -> String {
         "-" => "AUDIO NOT MEASURED".to_owned(),
         label => format!("AUDIO {label}"),
     };
-    format!("{lyrics}  ·  {chart}  ·  {audio}")
+    format!("{chart}  ·  {audio}")
 }
 
 /// A row's favourite mark.
@@ -653,8 +647,8 @@ fn spawn_panel(panel: &mut ChildSpawnerCommands, font: &UiFont, star: &Handle<Im
                             ..default()
                         },
                     ));
-                    // Your own stars for the song, this version's chart and the
-                    // lyrics: a click on a star sets it (on the one already set,
+                    // Your own stars for the song and this version's chart:
+                    // a click on a star sets it (on the one already set,
                     // clears it); Ctrl/Cmd+Up/Down picks a line, Ctrl/Cmd+0-5 sets it.
                     for (line, (_, label)) in RATING_FIELDS.iter().enumerate() {
                         panel
@@ -1757,7 +1751,6 @@ mod tests {
             difficulties: vec![Difficulty::Medium, Difficulty::Hard],
             note_counts: vec![250, 386],
             genre: Some("Rock".to_owned()),
-            has_lyrics: false,
             preview_start_s: None,
             loudness: None,
             song_id: None,
@@ -1830,10 +1823,7 @@ mod tests {
             difficulty_line(&e, Difficulty::Expert, None),
             "NO EXPERT CHART"
         );
-        assert_eq!(
-            status_line(&e),
-            "NO LYRICS  ·  FIRST CHART  ·  AUDIO NOT MEASURED"
-        );
+        assert_eq!(status_line(&e), "FIRST CHART  ·  AUDIO NOT MEASURED");
         assert_eq!(version_label(&e), "COMMUNITY 1");
         assert_eq!(best_line(&e, Difficulty::Hard, None), "HARD   NOT PLAYED");
         assert_eq!(

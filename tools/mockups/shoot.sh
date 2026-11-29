@@ -9,8 +9,7 @@
 # re-shot from the current build whenever the screens change.
 #
 # Before running: the screen must be UNLOCKED (a locked screen makes
-# every capture black and the run still passes), lyrics OFF in the
-# settings (the README never shows a song's words), and no game open
+# every capture black and the run still passes), and no game open
 # (it rewrites settings.json when it exits).
 set -euo pipefail
 

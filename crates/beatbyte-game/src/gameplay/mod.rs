@@ -26,7 +26,6 @@ pub mod hotplug;
 pub mod hud;
 pub mod input;
 pub mod lightshow;
-pub mod lyrics;
 pub mod miss_feedback;
 pub mod monitors;
 pub mod notes;
@@ -490,7 +489,6 @@ impl Plugin for GameplayPlugin {
                     notes::spawn_highways,
                     notes::spawn_fret_lines,
                     hud::spawn_huds,
-                    lyrics::spawn_lyric_display,
                     fx::spawn_fx_scenery,
                     crate::theme::spawn_backdrop,
                     debug_overlay::spawn_debug_overlay,
@@ -536,7 +534,6 @@ impl Plugin for GameplayPlugin {
                         hud::update_song_ribbon,
                     )
                         .chain(),
-                    lyrics::update_lyrics,
                     taste_transition,
                     mc_transition,
                     // Grouped (Bevy's tuple cap): a playtest leaves
@@ -577,7 +574,6 @@ impl Plugin for GameplayPlugin {
             .init_resource::<PauseBarClicks>()
             .init_resource::<hud::HypeTubeState>()
             .init_resource::<hud::HypeSteps>()
-            .init_resource::<lyrics::LyricDisplay>()
             .init_resource::<PracticeState>()
             .add_systems(
                 Update,
@@ -602,10 +598,7 @@ impl Plugin for GameplayPlugin {
                 (stage3d::spawn_fret_bars, stage3d::spawn_phrase_bands)
                     .run_if(crate::mc::mc_swapped),
             )
-            .add_systems(
-                OnEnter(GamePhase::Outro),
-                (spawn_outro, lyrics::clear_for_outro),
-            )
+            .add_systems(OnEnter(GamePhase::Outro), spawn_outro)
             .add_systems(Update, run_outro.run_if(in_state(GamePhase::Outro)))
             .add_systems(OnExit(AppState::Gameplay), cleanup_outro)
             .add_systems(
@@ -1027,8 +1020,6 @@ fn mc_transition(
     commands.insert_resource(crate::boot::LoadedSong {
         chart: next.chart.clone(),
         audio: next.audio.clone(),
-        lyrics: next.lyrics.clone(),
-        lyric_offset_ms: next.lyric_offset_ms,
         vocals: next.vocals.clone(),
         song_id: next.song_id.clone(),
     });
@@ -1469,11 +1460,6 @@ enum PauseItem {
     LoopFrom,
     /// Section-loop end, same handling.
     LoopTo,
-    /// THIS song's lyric offset, saved beside its audio (plan L4:
-    /// per song, separate from the calibration offsets — sources
-    /// vary). Here rather than on the settings screen because the
-    /// drift is noticed while playing.
-    LyricOffset,
     /// A reused settings-screen row.
     Setting(crate::settings_ui::Row),
 }
@@ -1495,28 +1481,15 @@ impl PauseItem {
             PauseItem::Speed => "SPEED (PRACTICE)",
             PauseItem::LoopFrom => "LOOP FROM",
             PauseItem::LoopTo => "LOOP TO",
-            PauseItem::LyricOffset => "LYRIC OFFSET (SONG)",
             PauseItem::Setting(row) => row.label(),
         }
     }
 
-    fn value(
-        self,
-        settings: &crate::config::Settings,
-        practice: &PracticeState,
-        song: &crate::boot::LoadedSong,
-    ) -> String {
+    fn value(self, settings: &crate::config::Settings, practice: &PracticeState) -> String {
         match self {
             // An action has no value to show.
             PauseItem::Resume | PauseItem::Restart | PauseItem::Quit => String::new(),
             PauseItem::Speed => format!("{}%", practice.speed_percent),
-            PauseItem::LyricOffset => {
-                if song.lyrics.is_some() {
-                    format!("{:+} ms", song.lyric_offset_ms)
-                } else {
-                    "no lyrics".to_owned()
-                }
-            }
             PauseItem::LoopFrom | PauseItem::LoopTo => {
                 let bound = if self == PauseItem::LoopFrom {
                     practice.loop_from
@@ -1566,14 +1539,13 @@ pub(crate) fn sfx_row_position() -> usize {
 }
 
 /// The pause menu's rows, in display order.
-const PAUSE_ROWS: [PauseItem; 16] = [
+const PAUSE_ROWS: [PauseItem; 15] = [
     PauseItem::Resume,
     PauseItem::Restart,
     PauseItem::Quit,
     PauseItem::Speed,
     PauseItem::LoopFrom,
     PauseItem::LoopTo,
-    PauseItem::LyricOffset,
     PauseItem::Setting(crate::settings_ui::Row::MUSIC_VOLUME),
     PauseItem::Setting(crate::settings_ui::Row::SFX_VOLUME),
     PauseItem::Setting(crate::settings_ui::Row::SCROLL_SPEED),
@@ -1584,22 +1556,6 @@ const PAUSE_ROWS: [PauseItem; 16] = [
     PauseItem::Setting(crate::settings_ui::Row::MISS_PREVIEW),
     PauseItem::Setting(crate::settings_ui::Row::MISS_VOLUME),
 ];
-
-/// One step of the song's lyric offset, in milliseconds.
-const LYRIC_OFFSET_STEP_MS: i32 = 10;
-
-/// The song's lyric offset after one step, clamped to what the
-/// sidecar accepts. Pure — tested.
-#[must_use]
-pub fn step_lyric_offset(current: i32, direction: f32) -> i32 {
-    let step = if direction < 0.0 {
-        -LYRIC_OFFSET_STEP_MS
-    } else {
-        LYRIC_OFFSET_STEP_MS
-    };
-    let max = beatbyte_chart::lyrics::MAX_SONG_LYRIC_OFFSET_MS;
-    (current + step).clamp(-max, max)
-}
 
 /// Audition the selected error tone when its choice or volume changes.
 fn previews_the_miss_sound(item: PauseItem) -> bool {
@@ -1761,7 +1717,6 @@ fn pause_menu_input(
     mut cursor: ResMut<PauseCursor>,
     mut settings: ResMut<crate::config::Settings>,
     mut practice: ResMut<PracticeState>,
-    mut song: ResMut<crate::boot::LoadedSong>,
     music: Res<Music>,
     mut game_clock: ResMut<GameClock>,
     time: Res<Time>,
@@ -1812,26 +1767,6 @@ fn pause_menu_input(
     let stepped = events.step.map(|direction| {
         let direction = direction as f32;
         match item {
-            PauseItem::LyricOffset => {
-                if song.lyrics.is_some() {
-                    let next = step_lyric_offset(song.lyric_offset_ms, direction);
-                    if next != song.lyric_offset_ms {
-                        song.lyric_offset_ms = next;
-                        // Saved beside the audio at once: the offset
-                        // belongs to the song, not to this run.
-                        if let crate::boot::SongAudio::File(path) = &song.audio
-                            && let Err(error) =
-                                beatbyte_chart::lyrics::save_song_lyric_offset(path, next)
-                        {
-                            warn!(
-                                "could not save the lyric offset beside `{}`: {error}",
-                                path.display()
-                            );
-                        }
-                    }
-                }
-                crate::menu_list::spec::Feel::Tick
-            }
             PauseItem::Speed => {
                 practice.step(direction);
                 // Applied live: music (paused, takes effect on resume)
@@ -1878,12 +1813,11 @@ fn pause_menu_input(
 fn refresh_pause_menu(
     settings: Res<crate::config::Settings>,
     practice: Res<PracticeState>,
-    song: Res<crate::boot::LoadedSong>,
     cursor: Res<PauseCursor>,
     mut paint: crate::menu_list::list::ListPaint<PauseRows>,
 ) {
     paint.paint(cursor.0, settings.high_contrast, |index| {
-        PAUSE_ROWS[index].value(&settings, &practice, &song)
+        PAUSE_ROWS[index].value(&settings, &practice)
     });
 }
 
@@ -2105,7 +2039,7 @@ mod outro_tests {
 mod pause_menu_tests {
     use super::{
         PAUSE_ROWS, PauseChoice, PauseItem, PracticeState, is_action, pause_choice,
-        previews_the_miss_sound, step_lyric_offset,
+        previews_the_miss_sound,
     };
     use crate::settings_ui::Row;
 
@@ -2158,20 +2092,6 @@ mod pause_menu_tests {
             pause_choice(PauseItem::Quit, true, true),
             Some(PauseChoice::Quit)
         );
-    }
-
-    #[test]
-    fn the_songs_lyric_offset_is_reachable_mid_song_and_steps_in_10_ms() {
-        // Plan L4: the offset belongs to the song and the drift is
-        // noticed while playing, so the pause menu carries it.
-        assert!(PAUSE_ROWS.contains(&PauseItem::LyricOffset));
-        assert_eq!(step_lyric_offset(0, 1.0), 10);
-        assert_eq!(step_lyric_offset(0, -1.0), -10);
-        assert_eq!(step_lyric_offset(-130, -1.0), -140);
-        // Clamped to what the sidecar accepts.
-        let max = beatbyte_chart::lyrics::MAX_SONG_LYRIC_OFFSET_MS;
-        assert_eq!(step_lyric_offset(max, 1.0), max);
-        assert_eq!(step_lyric_offset(-max, -1.0), -max);
     }
 
     #[test]

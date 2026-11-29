@@ -10,7 +10,6 @@
 //! What is **not** here, on purpose:
 //!
 //! - the notes — they are the chart's, and the chart is hashed;
-//! - the lyrics — they are the `.lrc`'s;
 //! - per-note analysis — that is the `.context.json`'s;
 //! - anything about how the song was PLAYED — that is an event, and
 //!   events live in the telemetry store.
@@ -355,34 +354,6 @@ pub struct VocalMeta {
     pub pipeline_version: Option<u32>,
 }
 
-/// What is known about the words.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct LyricsMeta {
-    /// Whether words sit beside the song.
-    pub has_lyrics: bool,
-    /// Whether they carry times.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub synced: Option<bool>,
-    /// Whether a word-level alignment exists.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub aligned: Option<bool>,
-    /// Where they came from (`lrclib`, `user`, …).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
-    /// Language of the words, when known.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub language: Option<String>,
-    /// How well the alignment matched, `0.0`–`1.0`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub alignment_confidence: Option<f32>,
-    /// Lines of text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub line_count: Option<u32>,
-    /// Words of text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub word_count: Option<u32>,
-}
-
 /// Which instrument a chart is for.
 ///
 /// One variant today and an enum anyway: the commission asks not to
@@ -463,7 +434,7 @@ pub struct InstrumentCharts {
 /// re-measuring anything.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AnalysisRun {
-    /// What was analysed (`audio`, `vocals`, `lyrics`, `chart`).
+    /// What was analysed (`audio`, `vocals`, `chart`).
     pub stage: String,
     /// Which analyser, by name.
     pub analyzer: String,
@@ -483,7 +454,7 @@ pub enum Completeness {
     Partial,
     /// None of it is.
     Missing,
-    /// It does not apply — an instrumental owes no lyrics.
+    /// It does not apply — a song without singing owes no vocal chart.
     NotApplicable,
 }
 
@@ -510,9 +481,6 @@ pub struct SongDoc {
     /// The singing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vocals: Option<VocalMeta>,
-    /// The words.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lyrics: Option<LyricsMeta>,
     /// The playable side.
     #[serde(default)]
     pub gameplay: GameplayMeta,
@@ -572,7 +540,6 @@ impl SongDoc {
             musical: Musical::default(),
             features: None,
             vocals: None,
-            lyrics: None,
             gameplay: GameplayMeta::default(),
             analysis: Vec::new(),
             lifecycle: Lifecycle::imported(now),

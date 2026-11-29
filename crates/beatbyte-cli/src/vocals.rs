@@ -146,13 +146,7 @@ fn file_it(audio: &Path, name: &str, work: VocalWork) -> Result<String, String> 
         }
     }
     let notes: usize = work.phrases.iter().map(|p| p.notes.len()).sum();
-    let mut phrases = work.phrases;
-    // The two halves of a vocal chart are made independently — the
-    // notes from the stem's pitch, the words from forced alignment
-    // against the same stem — and this is where they meet.
-    let (words, lyrics_sha256) = aligned_words(audio);
-    let linked = !words.is_empty();
-    beatbyte_core::vocal::link_tokens(&mut phrases, &words);
+    let phrases = work.phrases;
     let part = VocalPart {
         id: "lead".to_owned(),
         role: VocalRole::Lead,
@@ -160,16 +154,15 @@ fn file_it(audio: &Path, name: &str, work: VocalWork) -> Result<String, String> 
         phrases,
     };
     let range = part.pitch_range();
-    let mut file = VocalChartFile::new(
+    let file = VocalChartFile::new(
         &work.audio_sha256,
         VocalProvenance {
             separator: work.separator,
             analyzer: analyzer(),
-            aligner: linked.then(|| "words.json".to_owned()),
+            aligner: None,
         },
         vec![part],
     );
-    file.lyrics_sha256 = lyrics_sha256;
     // A chart that does not validate is never written: a bad target
     // is worse than no target, and the game would have to refuse it
     // at load time anyway.
@@ -191,31 +184,9 @@ fn file_it(audio: &Path, name: &str, work: VocalWork) -> Result<String, String> 
         |r| format!("{:.0}-{:.0} MIDI", r.low_midi, r.high_midi),
     );
     Ok(format!(
-        "{name}: {notes} notes in {} phrases, {span}{}",
+        "{name}: {notes} notes in {} phrases, {span}",
         file.parts.first().map_or(0, |p| p.phrases.len()),
-        if linked { ", words linked" } else { "" }
     ))
-}
-
-/// The song's aligned words, and the hash of the file they came from.
-///
-/// Only a word-level alignment is of any use here: a line-timed
-/// `.lrc` cannot say which note carries which word. The hash
-/// identifies the snapshot, so a chart can be known to be talking
-/// about an alignment that has since been recomputed.
-fn aligned_words(audio: &Path) -> (Vec<beatbyte_core::vocal::VocalToken>, Option<String>) {
-    let words_path = beatbyte_chart::lyrics::words_path(audio);
-    if !words_path.is_file() {
-        return (Vec::new(), None);
-    }
-    let Some(lyrics) = beatbyte_chart::lyrics::lyrics_beside(audio, audio) else {
-        return (Vec::new(), None);
-    };
-    let tokens = beatbyte_chart::vocals::tokens_from_lyrics(&lyrics);
-    if tokens.is_empty() {
-        return (Vec::new(), None);
-    }
-    (tokens, file_sha256(&words_path).ok())
 }
 
 fn status_line(

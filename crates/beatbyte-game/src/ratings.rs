@@ -6,8 +6,9 @@
 //! startup, written when it changes, a failed write warns rather than
 //! taking the browser with it.
 //!
-//! Three values belong to a SONG, whichever of its versions is shown —
-//! the favourite, the song's stars and the lyrics' stars — and one to a
+//! Two values the game sets belong to a SONG, whichever of its versions
+//! is shown — the favourite and the song's stars (the lyrics' stars of
+//! older builds are kept in the file and no longer shown) — and one to a
 //! CHART version (GS, CL and every BG number are different charts).
 //! Everything is the current player's; with nobody selected, it is the
 //! shared slot `0`.
@@ -186,7 +187,6 @@ mod tests {
             difficulties: vec![],
             note_counts: vec![],
             genre: None,
-            has_lyrics: false,
             preview_start_s: None,
             loudness: None,
             song_id: id.map(str::to_owned),

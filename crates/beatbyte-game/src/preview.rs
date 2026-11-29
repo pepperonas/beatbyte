@@ -216,7 +216,6 @@ mod tests {
             preview_start_s: preview,
             source: SongSource::Builtin(0),
             song_id: None,
-            has_lyrics: false,
             polish: crate::library::Polish::default(),
         }
     }
@@ -363,7 +362,6 @@ mod tests {
                         chart_path: std::path::PathBuf::from("none.json"),
                         audio_path: std::path::PathBuf::from("none.m4a"),
                     },
-                    has_lyrics: false,
                     polish: crate::library::Polish::default(),
                 })
                 .collect();

@@ -127,7 +127,7 @@ measurements rather than guesses:
 
 | Stage | What decides |
 |---|---|
-| On the metadata | The catalogue's length for the song, through the same rule the lyrics lookup uses, throws out every different edit. What is left is ordered by what its own title admits — live, cover, karaoke, nightcore, hour-long loop. |
+| On the metadata | The catalogue's length for the song, throws out every different edit. What is left is ordered by what its own title admits — live, cover, karaoke, nightcore, hour-long loop. |
 | On the audio, leader only | The loudness report (a video rip gives itself away by where its spectrum ends) and the analyzer's tempo confidence. Fail either and the next candidate gets its turn. |
 
 **SETTINGS → AI SEARCH** (on by default) lets a model help with the

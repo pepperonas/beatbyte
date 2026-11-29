@@ -1129,9 +1129,7 @@ mod store_tests {
                     rules: None,
                 },
                 audio: crate::boot::SongAudio::File(std::path::PathBuf::from("maria.mp3")),
-                lyrics: None,
                 vocals: None,
-                lyric_offset_ms: 0,
                 song_id: Some("bb_0000000000000000000042".to_owned()),
             }
         }

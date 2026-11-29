@@ -33,16 +33,10 @@ pub struct LoadedSong {
     pub chart: ChartFile,
     /// Where the audio comes from.
     pub audio: SongAudio,
-    /// Karaoke lyrics, when the song has them.
-    pub lyrics: Option<beatbyte_chart::lyrics::Lyrics>,
     /// The vocal chart beside the song, when one has been made and
     /// still matches this audio. `None` is the ordinary case and
     /// means exactly one thing: no vocal play for this song.
     pub vocals: Option<beatbyte_chart::vocals::VocalChartFile>,
-    /// The song's own lyric offset in milliseconds (positive = lyrics
-    /// later), read from beside the audio and adjustable from the
-    /// pause menu. Sources vary per song; this is where that lives.
-    pub lyric_offset_ms: i32,
     /// The song's permanent id, from the document in its folder
     /// (ADR-0019). `None` for a built-in, which has no folder, and
     /// for a song whose folder has not been given a document yet —
@@ -63,20 +57,11 @@ pub enum SongAudio {
     File(std::path::PathBuf),
 }
 
-/// Scan the library and flag which built-ins carry lyrics.
-///
-/// The flag cannot come from the scan itself: a built-in's lyrics
-/// are compiled in, not a file on disk. The pairing relies on the
-/// documented order — `scan_library` puts the built-ins first, in
-/// the order it was handed them — which a test pins.
+/// Scan the library with the built-in songs first, in the order given.
 #[must_use]
 pub fn scan_with_builtins(songs: &[LoadedSong]) -> crate::library::SongLibrary {
     let charts: Vec<_> = songs.iter().map(|song| song.chart.clone()).collect();
-    let mut library = crate::library::scan_library(&charts);
-    for (entry, song) in library.entries.iter_mut().zip(songs) {
-        entry.has_lyrics = song.lyrics.is_some();
-    }
-    library
+    crate::library::scan_library(&charts)
 }
 
 /// The cached built-in songs, in library order (survive across

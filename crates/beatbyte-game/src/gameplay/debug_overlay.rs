@@ -28,8 +28,7 @@ use crate::states::AppState;
 use crate::ui::UiFont;
 
 /// The keys that flip the overlay, any of them. Unbound anywhere
-/// else during a song (the browser's `L` looks lyrics up, and the
-/// browser is another state).
+/// else during a song.
 ///
 /// `L` is the key. The key left of `1` still counts: it arrives as
 /// `Backquote` on an ANSI (US) board and as `IntlBackslash` on an

@@ -1,3 +1,6 @@
+> **Archived.** Lyrics left the game in 0.20.0; this document records
+> research on a feature that no longer exists.
+
 # The own fixture set — what to record, and how it gets corrected
 
 The evaluation harness (`beatbyte-cli lyrics-eval`) measures against

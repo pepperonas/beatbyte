@@ -4,6 +4,32 @@
 Rules of engagement live in [`CLAUDE.md`](../CLAUDE.md); this file
 holds the work itself.
 
+## Lyrics removed (2026-11-29, v0.20.0)
+
+*Verified: 2269 tests in the source inventory, including documentation examples;
+the workspace suite in the release profile with all features (every suite passed except the four document counts this entry then corrected, and `beatbyte-audio`, which a parallel session has uncommitted work in);
+clippy on the workspace with all targets and all features; rustdoc with and
+without all features. NOT verified: no song was played by a person after the
+removal; the settings screen and the song browser were not photographed again;
+no mutation probe on the changed tests.*
+
+- [x] The karaoke display, the lookup (`L`), the aligner (`K`), the lyrics
+  rating, the five settings rows and the pause menu's lyric offset are gone
+  (user: the feature was unused).
+- [x] The `beatbyte-lyrics` crate, the `wav2vec2-base-960h` registry entry and
+  the CLI commands `align`, `lyrics-check` and `lyrics-eval` are gone; the
+  workspace is fourteen crates and the launcher.
+- [x] `beatbyte-library` no longer records lyric facts; the index drops its
+  `has_lyrics` column in migration v2.
+- [x] The song search keeps the length lookup at lrclib.net
+  (`song_length::catalogue_duration`), which reads the duration and nothing else.
+- [x] `.lrc` and `words.json` files in song folders are neither read nor
+  deleted; library sync still carries them as ordinary files.
+- [ ] `beatbyte_core::vocal::link_tokens` and the `aligner` / `lyrics_sha256`
+  fields of a stored vocal chart have no writer left; they stay so that
+  older vocal charts load.
+- [ ] `docs/lyrics/` is kept as archived research and marked as such.
+
 ## The pause menu with a guitar alone (2026-11-29, v0.19.17)
 
 *Verified: 2390 tests in the source inventory, including documentation examples;

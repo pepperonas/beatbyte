@@ -46,7 +46,6 @@ pub mod generate;
 pub mod grid;
 pub mod import_policy;
 pub mod io;
-pub mod lyrics;
 pub mod poly;
 pub mod redesign;
 pub mod schema;
@@ -60,9 +59,6 @@ pub use context::{ChartContext, NoteContext, context_for};
 pub use convert::ConvertError;
 pub use generate::{DifficultyProfile, GenerateMeta, generate_chart, repeat_consistency};
 pub use io::{ChartIoError, load_chart_file, resolve_audio_path, save_chart_file};
-pub use lyrics::{
-    LyricCue, LyricLine, LyricWord, Lyrics, cue_at, lyrics_beside, parse_lrc, word_progress,
-};
 pub use schema::{
     AudioTrim, ChartDef, ChartFile, ChartNote, ChartPhrase, Provenance, Rules, SongMeta, chart_hash,
 };

@@ -16,7 +16,7 @@ whose autopilot verdict fails is not counted.
 |---|---|---|
 | `normal` | Maria (Blondie), Medium | an ordinary song |
 | `dense` | [CL] What You Get Is What You See, Expert | 5.4 notes/s, 217 sustains — the densest short chart in the library |
-| `hype` | "Heroes", Expert | Hype runs (the autopilot fires it the moment it can), lyrics on screen, the full stage |
+| `hype` | "Heroes", Expert | Hype runs (the autopilot fires it the moment it can), the full stage |
 | `soak` | as `dense`, back to back for `SOAK_MIN` (15) minutes | heat: the last run is the warm number |
 
 `tools/bench-compare.py before.json after.json` prints both side by side

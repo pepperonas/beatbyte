@@ -46,9 +46,6 @@ pub struct Lifecycle {
     /// When the active chart was generated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chart_generated_at: Option<Millis>,
-    /// When the lyrics or their alignment last changed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lyrics_updated_at: Option<Millis>,
     /// When the vocal chart was last computed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vocals_analyzed_at: Option<Millis>,
@@ -133,7 +130,6 @@ mod tests {
     fn the_stages_are_independent_of_one_another() {
         let mut life = Lifecycle::imported(1_000);
         life.chart_generated_at = Some(2_000);
-        life.lyrics_updated_at = Some(3_000);
         life.vocals_analyzed_at = Some(4_000);
         assert_eq!(life.audio_analyzed_at, None, "each stage stands alone");
         assert_eq!(life.chart_generated_at, Some(2_000));

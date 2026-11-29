@@ -1,3 +1,6 @@
+> **Archived.** Lyrics left the game in 0.20.0; this document records
+> research on a feature that no longer exists.
+
 # Optimizing a library: how every song gets lyrics that sing word by word
 
 The procedure that takes an imported song from "a folder with an audio

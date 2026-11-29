@@ -137,14 +137,11 @@ mod tests {
             difficulties: vec![],
             note_counts: vec![],
             genre: None,
-            has_lyrics: false,
             preview_start_s: None,
             loudness: None,
             song_id: None,
             polish: Polish {
                 chart_version: None,
-                aligned: false,
-                has_lyrics: false,
             },
             source: SongSource::File {
                 chart_path: PathBuf::from(format!("/lib/{folder}/chart.json")),

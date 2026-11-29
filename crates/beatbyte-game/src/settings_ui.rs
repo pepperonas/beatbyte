@@ -30,8 +30,6 @@ pub(crate) enum Act {
     Library,
     /// Writes the play history to Downloads.
     ExportHistory,
-    /// The lyrics model: its standing, and the one download.
-    LyricsModel,
 }
 
 /// The spec type of a settings row.
@@ -193,39 +191,6 @@ impl Row {
     );
     pub(crate) const LOUDNESS_MATCH: Row = row!("LOUDNESS MATCH", toggle!(normalize_loudness));
     pub(crate) const LIMIT_60_FPS: Row = row!("LIMIT TO 60 FPS", toggle!(limit_60_fps));
-    pub(crate) const LYRICS: Row = row!("LYRICS", toggle!(lyrics));
-    pub(crate) const LYRICS_LEAD_IN: Row = row!(
-        "LYRICS LEAD-IN",
-        slider!(lyrics_lead_in_ms, 0.0, 4000.0, 250.0, SecondsOfMs)
-    );
-    pub(crate) const LYRICS_MODEL: Row = row!(
-        "LYRICS MODEL",
-        Kind::Custom {
-            id: Act::LyricsModel,
-            // The live value comes from `SmartLyrics` in the refresh;
-            // this is what a build without the resource would show.
-            value: |_: &Settings| "CHECKING...".to_owned(),
-            adjust: None,
-            feel: Feel::Tick,
-        }
-    );
-    pub(crate) const LYRICS_OFFSET: Row = row!(
-        "LYRICS OFFSET",
-        slider!(lyrics_offset_ms, -500.0, 500.0, 10.0, SignedMs)
-    );
-    pub(crate) const LYRICS_SIZE: Row = row!(
-        "LYRICS SIZE",
-        Kind::Choice {
-            labels: || ["SMALL", "MEDIUM", "LARGE"].map(str::to_owned).to_vec(),
-            get: |s: &Settings| match s.lyrics_size {
-                0 => 0,
-                2 => 2,
-                _ => 1,
-            },
-            set: |s: &mut Settings, i| s.lyrics_size = i as u8,
-            ends: Ends::Stop,
-        }
-    );
     pub(crate) const MIC_OFFSET: Row = row!(
         "MIC OFFSET",
         slider!(mic_offset_ms, -250.0, 500.0, 5.0, SignedMs),
@@ -455,7 +420,7 @@ impl Row {
     /// Every row, in the order the screen shows them: **alphabetical
     /// by label**, and kept that way by a test — a new row goes where
     /// its name falls, not at the end of the list.
-    pub(crate) const ALL: [Row; 49] = [
+    pub(crate) const ALL: [Row; 44] = [
         Row::AI_SEARCH,
         Row::BEAT_PULSE,
         Row::CALIBRATION,
@@ -472,11 +437,6 @@ impl Row {
         Row::LIBRARY,
         Row::LIMIT_60_FPS,
         Row::LOUDNESS_MATCH,
-        Row::LYRICS,
-        Row::LYRICS_LEAD_IN,
-        Row::LYRICS_MODEL,
-        Row::LYRICS_OFFSET,
-        Row::LYRICS_SIZE,
         Row::MENU_SOUND,
         Row::MENU_VOLUME,
         Row::MIC_OFFSET,
@@ -680,7 +640,7 @@ impl Category {
             Self::Audio => "AUDIO",
             Self::Feedback => "MISS FEEDBACK",
             Self::Stage => "STAGE",
-            Self::Vocals => "LYRICS & VOCALS",
+            Self::Vocals => "VOCALS",
             Self::Library => "LIBRARY",
             Self::System => "SYSTEM & DATA",
             Self::All => "ALL",
@@ -727,11 +687,6 @@ impl Category {
                 Row::FLASH_SYNC,
             ],
             Self::Vocals => &[
-                Row::LYRICS,
-                Row::LYRICS_SIZE,
-                Row::LYRICS_LEAD_IN,
-                Row::LYRICS_OFFSET,
-                Row::LYRICS_MODEL,
                 Row::VOCAL_CHARTS,
                 Row::VOCAL_PITCH,
                 Row::ORIGINAL_VOCALS,
@@ -1016,9 +971,7 @@ fn spawn_settings(
     mut cursor: ResMut<SettingsCursor>,
     settings: Res<Settings>,
 ) {
-    if std::env::var_os("BEATBYTE_AUTOPILOT_MODEL").is_some()
-        || std::env::var_os("BEATBYTE_SHOT_ROW").is_some()
-    {
+    if std::env::var_os("BEATBYTE_SHOT_ROW").is_some() {
         view.category = Category::All;
     }
     if let Ok(label) = std::env::var("BEATBYTE_SHOT_VIEW")
@@ -1215,7 +1168,6 @@ fn settings_input(
         (&Interaction, &mut BackgroundColor, &mut BorderColor),
         With<ui_kit::BackButton>,
     >,
-    mut smart: ResMut<crate::smart_lyrics::SmartLyrics>,
     mut library_move: ResMut<crate::library_move::LibraryMove>,
     keys: Res<ButtonInput<KeyCode>>,
 ) {
@@ -1397,13 +1349,6 @@ fn settings_input(
             say(crate::sfx::UiSound::Toggle);
             return;
         }
-        // The one explicit action that fetches anything (README):
-        // nothing is downloaded until this row is confirmed.
-        Some(Act::LyricsModel) if activated => {
-            smart.confirm_model_row();
-            say(crate::sfx::UiSound::Confirm);
-            return;
-        }
         Some(Act::Open(screen)) if activated || events.nav.right => {
             say(crate::sfx::UiSound::Confirm);
             next_state.set(screen);
@@ -1452,20 +1397,15 @@ fn refresh_settings(
     mut details: DetailText,
     window: Res<SettingsWindow>,
     view: Res<SettingsView>,
-    mut smart: ResMut<crate::smart_lyrics::SmartLyrics>,
     library_move: Res<crate::library_move::LibraryMove>,
     fresh: Query<(), Added<ListRow<SettingsRows>>>,
 ) {
-    // The model's standing is looked up the first time the screen
-    // asks (a hash of the file, off the main thread); idempotent.
-    smart.probe_model();
     if fresh.is_empty()
         && !settings.is_changed()
         && !cursor.is_changed()
         && !window.is_changed()
         && !view.is_changed()
         && !export_note.is_changed()
-        && !smart.is_changed()
         && !library_move.is_changed()
     {
         return;
@@ -1479,7 +1419,6 @@ fn refresh_settings(
             // asked, not in a log nobody reads.
             Some(Act::PreviewMiss) => "PLAY".to_owned(),
             Some(Act::ExportHistory) if !export_note.0.is_empty() => export_note.0.clone(),
-            Some(Act::LyricsModel) => smart.model_text(),
             Some(Act::Library) => library_move.value(),
             _ => changed_mark(
                 row.value(&settings),
@@ -1494,11 +1433,7 @@ fn refresh_settings(
         (Some(Row::ALL[global].label().to_owned()), value(global))
     });
     let row = Row::ALL[cursor.0.min(Row::ALL.len() - 1)];
-    let explanation = if row == Row::LYRICS_MODEL {
-        smart.model_subtitle()
-    } else {
-        row.subtitle()
-    };
+    let explanation = row.subtitle();
     for (detail, mut text) in &mut details {
         let wanted = match detail {
             SettingDetail::Label if view.order.is_empty() => "NO MATCHING SETTINGS".to_owned(),
@@ -1849,7 +1784,6 @@ mod tests {
             .init_resource::<VisualAudition>()
             .init_resource::<NextState<AppState>>()
             .init_resource::<ExportNote>()
-            .init_resource::<crate::smart_lyrics::SmartLyrics>()
             .init_resource::<crate::library_move::LibraryMove>()
             .add_message::<KeyboardInput>()
             .add_message::<MouseWheel>()
@@ -2195,7 +2129,7 @@ mod tests {
             "the subtitle runs past the panel: {}",
             Row::FLASH_SYNC.subtitle()
         );
-        for row in [Row::MUSIC_VOLUME, Row::LYRICS, Row::CONTROLS, Row::THEME] {
+        for row in [Row::MUSIC_VOLUME, Row::CONTROLS, Row::THEME] {
             assert!(row.subtitle().is_empty(), "{row:?} should stay quiet");
         }
     }
@@ -2460,12 +2394,7 @@ mod tests {
                 "{row:?}"
             );
         }
-        for row in [
-            Row::MUSIC_VOLUME,
-            Row::THEME,
-            Row::TELEMETRY,
-            Row::LYRICS_SIZE,
-        ] {
+        for row in [Row::MUSIC_VOLUME, Row::THEME, Row::TELEMETRY] {
             assert_eq!(
                 list::sound_for(Some(row.spec().feel()), false),
                 Some(UiSound::Slider),

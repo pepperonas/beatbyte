@@ -29,9 +29,7 @@
 use beatbyte_chart::schema::{ChartDef, ChartFile};
 use beatbyte_core::Difficulty;
 
-use crate::doc::{
-    ChartStats, FileInfo, GameplayMeta, Instrument, InstrumentCharts, LyricsMeta, SourceKind,
-};
+use crate::doc::{ChartStats, FileInfo, GameplayMeta, Instrument, InstrumentCharts, SourceKind};
 use crate::lifecycle::Millis;
 use crate::source::{MetaSource, Sourced, may_replace};
 use crate::{Features, SongDoc, SongId, field};
@@ -61,25 +59,6 @@ pub struct LoudnessFacts {
     pub lossy: Option<bool>,
 }
 
-/// Which word files sit beside the audio.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct LyricFacts {
-    /// A `.lrc` is there.
-    pub has_lrc: bool,
-    /// A word-level alignment is there.
-    pub has_words: bool,
-    /// Whether that alignment really sings word by word. A failed
-    /// one writes the same file with every line fallen back to its
-    /// own stamps.
-    pub word_level: bool,
-    /// How many lines, when they have been read.
-    pub line_count: Option<u32>,
-    /// How many words, when they have been read.
-    pub word_count: Option<u32>,
-    /// Whether the lines carry stamps at all.
-    pub synced: Option<bool>,
-}
-
 /// Everything one folder offers, read once by the caller.
 #[derive(Debug, Clone)]
 pub struct FolderFacts<'a> {
@@ -101,8 +80,6 @@ pub struct FolderFacts<'a> {
     pub oldest_file_ms: Millis,
     /// What the loudness sidecar said.
     pub loudness: Option<LoudnessFacts>,
-    /// Which word files are there.
-    pub lyrics: LyricFacts,
     /// The file's content fingerprint, when somebody has paid for
     /// it. `None` means "not measured", never "no fingerprint": a
     /// pass that does not compute one must not erase one.
@@ -257,7 +234,6 @@ pub fn document_for(
     apply_tags(&mut doc, facts);
     apply_features(&mut doc, facts, now);
     apply_file(&mut doc, facts);
-    apply_lyrics(&mut doc, facts);
 
     let changed = doc != before;
     doc.lifecycle.touch(now, changed);
@@ -596,30 +572,6 @@ fn apply_file(doc: &mut SongDoc, facts: &FolderFacts<'_>) {
     }
 }
 
-/// Which word files are there — existence only, no parse.
-fn apply_lyrics(doc: &mut SongDoc, facts: &FolderFacts<'_>) {
-    if !facts.lyrics.has_lrc && !facts.lyrics.has_words {
-        return;
-    }
-    let mut lyrics = doc.lyrics.clone().unwrap_or(LyricsMeta {
-        has_lyrics: false,
-        ..LyricsMeta::default()
-    });
-    lyrics.has_lyrics = facts.lyrics.has_lrc;
-    // ⚠️ Not `has_words`. A failed alignment writes the same file
-    // with every line fallen back to its own stamps, and a document
-    // claiming WORD for that states the wrong thing about the song.
-    lyrics.aligned = Some(facts.lyrics.word_level);
-    if facts.lyrics.line_count.is_some() {
-        lyrics.line_count = facts.lyrics.line_count;
-        lyrics.word_count = facts.lyrics.word_count;
-        lyrics.synced = facts.lyrics.synced;
-    }
-    if doc.lyrics.as_ref() != Some(&lyrics) {
-        doc.lyrics = Some(lyrics);
-    }
-}
-
 /// Write a value into a `Sourced` field if the rules allow, cleaning
 /// it first and leaving the field alone when it says nothing.
 fn set_sourced(
@@ -704,7 +656,6 @@ mod tests {
             extension: Some("m4a".to_owned()),
             oldest_file_ms: 1_700_000_000_000,
             loudness: None,
-            lyrics: LyricFacts::default(),
             content_hash: None,
             tags: None,
             features: None,
@@ -942,40 +893,6 @@ mod tests {
         facts.features = Some(measured(clear_key()));
         let again = document_for(&facts, Some(doc), SongId::from_parts(2, 2), 6_000).doc;
         assert_eq!(again.musical.key, None, "they took it out on purpose");
-    }
-
-    #[test]
-    fn a_failed_alignment_is_not_recorded_as_word_level() {
-        // ⚠️ A words.json EXISTING is not the same as it singing
-        // word by word: a failed alignment writes the same file with
-        // every line fallen back to its own stamps, and a document
-        // claiming WORD for that states the wrong thing about the
-        // song. The browser's LYRICS column makes the same
-        // distinction; the document used to make none.
-        let chart = chart(vec![]);
-        let mut facts = facts(&chart);
-        facts.lyrics = LyricFacts {
-            has_lrc: true,
-            has_words: true,
-            word_level: false,
-            line_count: Some(30),
-            word_count: Some(180),
-            synced: Some(true),
-        };
-        let doc = document_for(&facts, None, SongId::from_parts(1, 1), 5_000).doc;
-        let lyrics = doc.lyrics.expect("the song has words");
-        assert_eq!(
-            lyrics.aligned,
-            Some(false),
-            "the file exists; it is not aligned"
-        );
-        assert_eq!(lyrics.line_count, Some(30));
-        assert_eq!(lyrics.word_count, Some(180));
-        assert_eq!(lyrics.synced, Some(true));
-
-        facts.lyrics.word_level = true;
-        let aligned = document_for(&facts, None, SongId::from_parts(1, 1), 5_000).doc;
-        assert_eq!(aligned.lyrics.expect("words").aligned, Some(true));
     }
 
     #[test]

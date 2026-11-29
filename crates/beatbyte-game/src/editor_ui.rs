@@ -1173,9 +1173,7 @@ pub(crate) fn editor_input(
                 commands.insert_resource(crate::boot::LoadedSong {
                     chart,
                     audio: crate::boot::SongAudio::File(state.audio_path.clone()),
-                    lyrics: None,
                     vocals: None,
-                    lyric_offset_ms: 0,
                     // Not recorded as this song: a test of a chart
                     // that exists in no file is no run of it.
                     song_id: None,

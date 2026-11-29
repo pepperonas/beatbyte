@@ -23,9 +23,8 @@ different tours, a 2021 re-release, the album version, and the single
 edit. The score cannot tell them apart, because as text they are
 identical.
 
-The song's own length can. That is what decides here, using the same
-rule the lyrics lookup uses — the larger of an absolute and a
-relative allowance — so a recording accepted here is one whose length
+The song's own length can. That is what decides here — the larger of
+an absolute and a relative allowance — so a recording accepted here is one whose length
 really is this song's.
 
 ⚠️ **Without our own length, nothing is chosen at all.** There is no

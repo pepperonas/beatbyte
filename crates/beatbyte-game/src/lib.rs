@@ -30,7 +30,6 @@ pub mod librarian;
 pub mod library;
 pub mod library_move;
 pub mod loudness;
-pub mod lyrics_fetch;
 pub mod mc;
 pub mod menu;
 pub mod menu_list;
@@ -51,11 +50,11 @@ pub mod search;
 pub mod settings_ui;
 pub mod sfx;
 mod shapes;
-pub mod smart_lyrics;
 pub mod song_browser_view;
 mod song_chart;
 pub mod song_family;
 pub mod song_info;
+pub mod song_length;
 pub mod song_select;
 pub mod states;
 pub mod stats_ui;
@@ -256,7 +255,6 @@ pub fn run() -> AppExit {
         menu::MenuPlugin,
         multiplayer::MultiplayerPlugin,
         song_select::SongSelectPlugin,
-        smart_lyrics::SmartLyricsPlugin,
     ))
     .add_plugins((
         about::AboutPlugin,
@@ -399,8 +397,6 @@ struct FrameLog {
 pub(crate) mod frame_marks {
     use core::sync::atomic::{AtomicU8, Ordering};
 
-    /// The lyric board rebuilt its row of glyphs.
-    pub(crate) const LYRICS: u8 = 1;
     /// A strobe flash lit the rig.
     pub(crate) const STROBE: u8 = 2;
     /// The song clock snapped to the audio device's position.
@@ -420,7 +416,7 @@ pub(crate) mod frame_marks {
 
     /// The letters a long frame is printed with; empty for none. Pure.
     pub(super) fn letters(marks: u8) -> String {
-        [(LYRICS, 'L'), (STROBE, 'S'), (CLOCK, 'C')]
+        [(STROBE, 'S'), (CLOCK, 'C')]
             .iter()
             .filter(|(bit, _)| marks & bit != 0)
             .map(|&(_, letter)| letter)
@@ -621,12 +617,12 @@ mod tests {
     /// A mark is seen once, by the next take, and prints as its letter.
     #[test]
     fn a_frame_mark_is_taken_once_and_named() {
-        use super::frame_marks::{CLOCK, LYRICS, STROBE, letters, note, take};
+        use super::frame_marks::{CLOCK, STROBE, letters, note, take};
         let _ = take();
-        note(LYRICS);
+        note(STROBE);
         note(CLOCK);
         let seen = take();
-        assert_eq!(letters(seen), "LC");
+        assert_eq!(letters(seen), "SC");
         assert_eq!(take(), 0, "taking clears");
         assert_eq!(letters(STROBE), "S");
         assert_eq!(letters(0), "");

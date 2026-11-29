@@ -1,3 +1,6 @@
+> **Archived.** Lyrics left the game in 0.20.0; this document records
+> research on a feature that no longer exists.
+
 # The aligner, measured
 
 First measurement of the word-level aligner against published ground

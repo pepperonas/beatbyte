@@ -18,7 +18,6 @@ beatbyte-sync = { workspace = true }
 sha2 = { workspace = true }
 beatbyte-catalogue = { workspace = true, optional = true }
 beatbyte-ml = { workspace = true, optional = true }
-beatbyte-lyrics = { workspace = true, optional = true }
 beatbyte-meter = { workspace = true, optional = true }
 beatbyte-poly = { workspace = true, optional = true }
 clap = { workspace = true }
@@ -35,7 +34,6 @@ unicode-normalization = "0.1"
 # the default build stays offline and free of the inference crates.
 ml = [
     "dep:beatbyte-ml",
-    "dep:beatbyte-lyrics",
     "dep:beatbyte-meter",
     "dep:beatbyte-poly",
 ]
