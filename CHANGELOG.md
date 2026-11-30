@@ -14,6 +14,18 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.4] - 2026-11-30
+
+### Changed
+- A hit looks like an impact. The flat disc of colour that spread from the
+  fret is a shock wave now: a ring with a bright crest and a soft pool of
+  light inside it, white-hot as it leaves the fret and cooling to the lane's
+  colour, fast at first and slowing as it dies. Sparks are short strokes along
+  the way they fly and tip over with their arc. The receptor squashes flat
+  under the strike and rings out past its rest shape before it settles.
+  REDUCED FLASHING keeps the wave in the lane's plain colour, without the
+  white.
+
 ## [0.20.3] - 2026-11-29
 
 ### Changed

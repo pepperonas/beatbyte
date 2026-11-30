@@ -26,6 +26,7 @@ pub mod gem;
 pub mod grade;
 pub mod hotplug;
 pub mod hud;
+pub mod impact;
 pub mod input;
 pub mod lightshow;
 pub mod miss_feedback;

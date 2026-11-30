@@ -268,8 +268,13 @@ pub fn drive_sparks(
             spark.size,
         ) {
             Some((position, size)) => {
+                // A stroke along the way it is flying right now, not
+                // the way it was thrown: it tips over with its arc.
+                let flying = spark.velocity - Vec3::Y * (GRAVITY * spark.age);
+                let (rotation, scale) = super::impact::streak(flying, size);
                 transform.translation = position;
-                transform.scale = Vec3::splat(size);
+                transform.rotation = rotation;
+                transform.scale = scale;
             }
             None => commands.entity(entity).despawn(),
         }

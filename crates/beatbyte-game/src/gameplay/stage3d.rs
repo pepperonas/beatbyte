@@ -2358,7 +2358,14 @@ pub fn setup_stage(
     // as a thing you could press.
     let collar_mesh = meshes.add(Torus::new(GEM_RADIUS * 1.14, GEM_RADIUS * 1.46));
     // The ring on the board: the impact, saying WHERE.
-    let burst_mesh = meshes.add(Cylinder::new(GEM_RADIUS * 1.9, 0.012));
+    // A flat disc with the wave's shape in its texture
+    // (`impact::ring_profile`): the mesh has no visible edge.
+    let burst_mesh = meshes.add(super::gem::lathe(
+        &[[GEM_RADIUS * 1.9, 0.0]],
+        true,
+        super::gem::LATHE_STEPS,
+    ));
+    let burst_texture = images.add(super::impact::ring_texture());
     let hit_bar = meshes.add(Cuboid::new(1.0, 0.02, 0.06));
 
     for index in &players {
@@ -2593,7 +2600,7 @@ pub fn setup_stage(
                 Mesh3d(burst_mesh.clone()),
                 MeshMaterial3d(materials.add(StandardMaterial {
                     base_color: colour.with_alpha(0.0),
-                    emissive: colour.to_linear() * 4.0,
+                    base_color_texture: Some(burst_texture.clone()),
                     alpha_mode: AlphaMode::Add,
                     unlit: true,
                     ..default()
@@ -2694,6 +2701,7 @@ pub fn update_receptors(
     >,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut state: Local<Vec<(usize, Lane, f32, f32)>>,
+    mut springs: Local<Vec<super::impact::Spring>>,
     mut heat: ResMut<FretHeat>,
 ) {
     if !active(&settings) {
@@ -2765,6 +2773,10 @@ pub fn update_receptors(
                 state.push((receptor.player, receptor.lane, 0.0, 0.0));
                 state.len() - 1
             });
+        if springs.len() < state.len() {
+            springs.resize(state.len(), super::impact::Spring::default());
+        }
+        let spring = &mut springs[slot];
         let (_, _, press, hit) = &mut state[slot];
         let rate = if held { 26.0 } else { 13.0 };
         let target = if held { 1.0 } else { 0.0 };
@@ -2774,7 +2786,9 @@ pub fn update_receptors(
             .find(|(p, l, _)| *p == receptor.player && *l == receptor.lane)
         {
             *hit = hit.max(*force);
+            spring.strike(*force);
         }
+        spring.advance(delta);
         *hit = (*hit - 7.5 * delta).max(0.0);
         // While the hold runs, the strike is held ALIVE and breathing
         // rather than pinned: a constant maximum would be a static
@@ -2787,7 +2801,11 @@ pub fn update_receptors(
 
         // Pressed frets sink into the neck; a hit makes one jump.
         transform.translation.y = 0.045f32.mul_add(-press, 0.02) + 0.06 * hit;
-        transform.scale = Vec3::splat(0.18f32.mul_add(hit, 1.0) + 0.08 * press);
+        // …and the strike squashes it flat and wide, and it rings out
+        // past its rest shape before it settles (`impact::Spring`).
+        let size = 0.18f32.mul_add(hit, 1.0) + 0.08 * press;
+        let (across, up) = spring.scale();
+        transform.scale = Vec3::new(size * across, size * up, size * across);
 
         {
             let colour = theme.0.lane_color(receptor.lane);
@@ -2877,15 +2895,20 @@ pub fn update_receptors(
         if burst.life <= 0.0 {
             continue;
         }
-        let progress = 1.0 - burst.life;
-        let spread = 2.2f32.mul_add(progress, 0.35);
+        let spread = super::impact::ring_spread(burst.life);
         burst_transform.scale = Vec3::new(spread, 1.0, spread);
-        let colour = theme.0.lane_color(burst.lane);
+        // Unlit and additive: the base colour is all that is drawn, so
+        // the wave's heat and its fade both live there.
         paint_if_changed(
             &mut materials,
             &burst_material.0,
-            colour.with_alpha(burst.life.powf(1.3)),
-            colour.to_linear() * (7.0 * burst.life),
+            super::impact::ring_colour(
+                theme.0.lane_color(burst.lane),
+                burst.life,
+                settings.fx_intensity,
+                settings.reduced_flashing,
+            ),
+            LinearRgba::BLACK,
         );
     }
 }
