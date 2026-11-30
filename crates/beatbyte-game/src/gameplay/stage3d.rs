@@ -1400,7 +1400,7 @@ pub struct SustainTail3d;
 
 #[derive(Component)]
 pub(super) struct WhammyMesh {
-    rest: Vec<[f32; 3]>,
+    shape: Vec<[f32; 3]>,
     bent: bool,
     /// Whether the tail owns its mesh. A tail starts on the SHARED
     /// template and gets its own copy only the first time the whammy
@@ -1411,16 +1411,20 @@ pub(super) struct WhammyMesh {
     /// shared by every tail spawned from the same lane colour and gets
     /// its own copy when the hold starts, before the throb writes it.
     own_material: bool,
+    /// The colour the tail waited in, read from that copy: what the
+    /// hold's light is a multiple of.
+    rest: LinearRgba,
 }
 
 impl WhammyMesh {
     /// A tail still drawn with the shared template and material.
     fn shared() -> WhammyMesh {
         WhammyMesh {
-            rest: Vec::new(),
+            shape: Vec::new(),
             bent: false,
             owned: false,
             own_material: false,
+            rest: LinearRgba::BLACK,
         }
     }
 }
@@ -1452,6 +1456,7 @@ impl SustainLooks {
         materials: &mut Assets<StandardMaterial>,
         lane: usize,
         source: &Handle<StandardMaterial>,
+        band: &Handle<Image>,
     ) -> Handle<StandardMaterial> {
         let Some(current) = materials.get(source).cloned() else {
             return source.clone();
@@ -1467,7 +1472,10 @@ impl SustainLooks {
             return handle.clone();
         }
         let (base, glow) = (current.base_color, current.emissive);
-        let handle = materials.add(current);
+        let handle = materials.add(ribbon_material(
+            super::ribbon::lit(base, super::ribbon::REST),
+            band,
+        ));
         self.tail[lane] = Some((source.id(), base, glow, handle.clone()));
         handle
     }
@@ -1478,6 +1486,7 @@ impl SustainLooks {
         materials: &mut Assets<StandardMaterial>,
         lane: usize,
         pale: Color,
+        line: &Handle<Image>,
     ) -> Handle<StandardMaterial> {
         if self.core.len() <= lane {
             self.core.resize(lane + 1, None);
@@ -1488,19 +1497,32 @@ impl SustainLooks {
         {
             return handle.clone();
         }
-        let handle = materials.add(core_material(pale));
+        let handle = materials.add(core_material(pale, line));
         self.core[lane] = Some((pale, handle.clone()));
         handle
     }
 }
 
-/// The resting look of a sustain's pale core.
-fn core_material(pale: Color) -> StandardMaterial {
+/// How much brighter than its band a waiting tail's core is.
+const CORE_REST: f32 = 1.25 * super::ribbon::REST;
+
+/// What every part of a tail is drawn with: light added to the board,
+/// its shape in `texture`, its brightness in `colour`. The variant the
+/// hit wave and the Hype aura already use, so a song's first sustain
+/// compiles nothing.
+fn ribbon_material(colour: Color, texture: &Handle<Image>) -> StandardMaterial {
     StandardMaterial {
-        base_color: pale,
-        emissive: pale.to_linear() * 1.6,
+        base_color: colour,
+        base_color_texture: Some(texture.clone()),
+        alpha_mode: AlphaMode::Add,
+        unlit: true,
         ..default()
     }
+}
+
+/// The resting look of a sustain's pale core.
+fn core_material(pale: Color, line: &Handle<Image>) -> StandardMaterial {
+    ribbon_material(super::ribbon::lit(pale, CORE_REST), line)
 }
 
 fn whammy_mesh(meshes: &mut Assets<Mesh>, template: &Handle<Mesh>) -> (Mesh3d, WhammyMesh) {
@@ -1515,10 +1537,11 @@ fn whammy_mesh(meshes: &mut Assets<Mesh>, template: &Handle<Mesh>) -> (Mesh3d, W
     (
         Mesh3d(meshes.add(mesh)),
         WhammyMesh {
-            rest,
+            shape: rest,
             bent: false,
             owned: true,
             own_material: false,
+            rest: LinearRgba::BLACK,
         },
     )
 }
@@ -1533,13 +1556,19 @@ fn deform_sustain_mesh(
     if let Some(bevy::mesh::VertexAttributeValues::Float32x3(positions)) =
         mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
     {
-        for (position, rest) in positions.iter_mut().zip(&wave.rest) {
+        for (position, rest) in positions.iter_mut().zip(&wave.shape) {
             *position = *rest;
             position[0] += super::whammy::wave_offset(0.5 - rest[1], seconds, depth, lane_step);
         }
     }
     wave.bent = depth > 0.0;
 }
+
+/// Half the width of a tail's band, before the neck's spread: half
+/// a gem, so a held chord's bands stay apart.
+const TAIL_HALF_WIDTH: f32 = 0.088;
+/// Half the width of the core on it.
+const CORE_HALF_WIDTH: f32 = 0.028;
 
 /// The pale core strip inside a sustain tail (instrument neck). Also
 /// a tail — it scrolls, shrinks and greys with the tail — but the
@@ -1558,11 +1587,6 @@ pub fn core_color(lane: &Lane, stage: crate::theme::Theme) -> Color {
 /// Returns `None` once nothing is left to hold. Pure, because the
 /// half-length offset is exactly the kind of arithmetic that has gone
 /// wrong here before — the depth view once drew tails that stood
-/// A lane's resting emission, the value the pulse multiplies.
-fn base_emissive(lane: &Lane, stage: crate::theme::Theme) -> LinearRgba {
-    stage.lane_color(*lane).to_linear()
-}
-
 /// How brightly a sustain glows while it is being held, as a
 /// multiplier on its resting emission.
 ///
@@ -2953,9 +2977,12 @@ pub fn apply_note_events(
                 commands.entity(entity).despawn();
             } else {
                 // Swap the HANDLE, never the material behind it.
-                commands
-                    .entity(entity)
-                    .insert(MeshMaterial3d(assets.missed_material.clone()));
+                let grey = if is_tail {
+                    &assets.missed_tail
+                } else {
+                    &assets.missed_material
+                };
+                commands.entity(entity).insert(MeshMaterial3d(grey.clone()));
             }
         }
     }
@@ -3209,7 +3236,17 @@ pub struct NoteAssets {
     /// A brighter core strip inside a sustain tail, instrument neck
     /// only — the held note's own light, running down its rail.
     sustain_core: Option<Handle<Mesh>>,
+    /// A tail's band: two rails and a fill (`ribbon::band_texture`).
+    tail_band: Handle<Image>,
+    /// A waiting tail's core: one soft line.
+    tail_line: Handle<Image>,
+    /// A held tail's core: the line with pulses running down it.
+    tail_pulse: Handle<Image>,
     missed_material: Handle<StandardMaterial>,
+    /// What a missed or dropped TAIL switches to: a grey ghost of its
+    /// band. The notes' grey is a lit solid, which on a flat strip is
+    /// a hard grey bar.
+    missed_tail: Handle<StandardMaterial>,
     rim_material: Handle<StandardMaterial>,
     hype_rim_material: Handle<StandardMaterial>,
     lane_material: Vec<Handle<StandardMaterial>>,
@@ -3236,6 +3273,7 @@ pub fn setup_note_assets(
     // The gem radius is a world-unit constant, so widening the neck
     // without it would leave the notes undersized in their own lanes.
     let gem = GEM_RADIUS * neck_spread(&layout);
+    let tail_band = images.add(super::ribbon::band_texture());
     commands.insert_resource(NoteAssets {
         // Turned bodies, not cylinders: a bevelled cap in a collar
         // with a sloped flank (`gem.rs`).
@@ -3269,24 +3307,19 @@ pub fn setup_note_assets(
         // the 2D views distinguish it.
         hopo: meshes.add(super::gem::cap_mesh(gem, 0.05)),
         hopo_rim: meshes.add(super::gem::collar_mesh(gem, gem * 1.16, 0.04)),
-        sustain: meshes.add(
-            Cylinder::new(0.036 * neck_spread(&layout), 1.0)
-                .mesh()
-                .resolution(12)
-                .segments(24)
-                .build(),
-        ),
-        sustain_core: {
-            Some(
-                meshes.add(
-                    Cylinder::new(0.013 * neck_spread(&layout), 1.0)
-                        .mesh()
-                        .resolution(12)
-                        .segments(24)
-                        .build(),
-                ),
-            )
-        },
+        // Flat bands on the board, not rods: see `ribbon`.
+        sustain: meshes.add(super::ribbon::strip_mesh(
+            TAIL_HALF_WIDTH * neck_spread(&layout),
+            super::ribbon::SEGMENTS,
+        )),
+        sustain_core: Some(meshes.add(super::ribbon::strip_mesh(
+            CORE_HALF_WIDTH * neck_spread(&layout),
+            super::ribbon::SEGMENTS,
+        ))),
+        tail_line: images.add(super::ribbon::line_texture()),
+        tail_pulse: images.add(super::ribbon::pulse_texture()),
+        missed_tail: materials.add(ribbon_material(super::ribbon::dead(), &tail_band)),
+        tail_band,
         star_rim: meshes.add(star_mesh(gem * 1.62, gem * 0.82)),
         // ONE grey material that missed notes switch TO. Repainting
         // the lane's own material instead turned every note in that
@@ -3502,7 +3535,8 @@ pub fn spawn_due_notes(
                     // with it - the same trap that once greyed a lane
                     // out. A snapshot of it, shared by the tails that
                     // wait to be held; the hold gets its own copy.
-                    let tail_material = looks.tail(&mut materials, lane.index(), &material);
+                    let tail_material =
+                        looks.tail(&mut materials, lane.index(), &material, &assets.tail_band);
                     commands.spawn((
                         GameplayScreen,
                         Stage3d,
@@ -3545,7 +3579,12 @@ pub fn spawn_due_notes(
                             Mesh3d(core_mesh.clone()),
                             WhammyMesh::shared(),
                             bevy::camera::visibility::NoFrustumCulling,
-                            MeshMaterial3d(looks.core(&mut materials, lane.index(), pale)),
+                            MeshMaterial3d(looks.core(
+                                &mut materials,
+                                lane.index(),
+                                pale,
+                                &assets.tail_line,
+                            )),
                             Transform::from_xyz(
                                 lane_x(&layout, index.0, lane),
                                 0.062,
@@ -3664,9 +3703,7 @@ pub(super) fn consume_sustains(
         With<SustainTail3d>,
     >,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    theme: Res<crate::theme::ActiveTheme>,
 ) {
-    let stage = theme.0;
     if !active(&settings) {
         return;
     }
@@ -3693,6 +3730,7 @@ pub(super) fn consume_sustains(
             *mesh = own;
             *wave = WhammyMesh {
                 own_material: wave.own_material,
+                rest: wave.rest,
                 ..fresh
             };
         }
@@ -3731,18 +3769,30 @@ pub(super) fn consume_sustains(
                     // The hold starts: a copy of the shared material,
                     // made before the first write, so the throb lights
                     // this tail and no other.
-                    if let Some(copy) = materials.get(&material.0).cloned() {
+                    if let Some(mut copy) = materials.get(&material.0).cloned() {
+                        wave.rest = copy.base_color.to_linear();
+                        // The core's pulses run only while it is held,
+                        // and not at all with reduced flashing.
+                        if is_core && !settings.reduced_flashing {
+                            copy.base_color_texture = Some(assets.tail_pulse.clone());
+                        }
                         material.0 = materials.add(copy);
                     }
                     wave.own_material = true;
                 }
                 if let Some(mut surface) = materials.get_mut(&material.0) {
-                    let glow = sustain_pulse(now) * (1.0 + 3.0 * bend);
-                    surface.emissive = if is_core {
-                        core_color(&note.lane, stage).to_linear() * (1.6 * glow)
-                    } else {
-                        base_emissive(&note.lane, stage) * glow
-                    };
+                    let level = super::ribbon::held_level(
+                        sustain_pulse(now),
+                        bend,
+                        settings.fx_intensity,
+                        settings.reduced_flashing,
+                    );
+                    let mut colour = wave.rest * (level / super::ribbon::REST);
+                    colour.alpha = 1.0;
+                    surface.base_color = Color::LinearRgba(colour);
+                    if is_core && !settings.reduced_flashing {
+                        surface.uv_transform = super::ribbon::flow_transform(length, now);
+                    }
                 }
             }
             // Fully played: the tail has been eaten, nothing to show.
@@ -3766,10 +3816,10 @@ pub(super) fn consume_sustains(
             .find(|(index, _)| index.0 == note.player)
             .and_then(|(_, player)| player.session.note_state(note.event_index))
             .is_some_and(|state| matches!(state, beatbyte_core::session::NoteState::Hit(_)));
-        if struck && material.0 != assets.missed_material {
+        if struck && material.0 != assets.missed_tail {
             commands
                 .entity(entity)
-                .insert(MeshMaterial3d(assets.missed_material.clone()));
+                .insert(MeshMaterial3d(assets.missed_tail.clone()));
         }
     }
 }
@@ -4294,6 +4344,10 @@ mod tests {
                 face_ring_material: plain.clone(),
                 centre_material: plain.clone(),
                 sustain_core: None,
+                tail_band: Handle::default(),
+                tail_line: Handle::default(),
+                tail_pulse: Handle::default(),
+                missed_tail: missed.clone(),
                 missed_material: missed,
                 rim_material: plain,
                 hype_rim_material: hype,
@@ -5447,15 +5501,12 @@ mod whammy_mesh_tests {
     #[test]
     fn held_wave_keeps_hit_line_pinned_restores_and_does_not_bend_neighbor_meshes() {
         let mut meshes = Assets::<Mesh>::default();
-        let template = meshes.add(
-            Cylinder::new(0.036, 1.0)
-                .mesh()
-                .resolution(12)
-                .segments(24)
-                .build(),
-        );
+        let template = meshes.add(crate::gameplay::ribbon::strip_mesh(
+            0.06,
+            crate::gameplay::ribbon::SEGMENTS,
+        ));
         let (owned, mut wave) = whammy_mesh(&mut meshes, &template);
-        let original = wave.rest.clone();
+        let original = wave.shape.clone();
         deform_sustain_mesh(
             &mut meshes.get_mut(&owned.0).expect("valid test fixture"),
             &mut wave,
@@ -5650,24 +5701,34 @@ mod sustain_look_tests {
             ..default()
         });
         let mut looks = SustainLooks::default();
-        let first = looks.tail(&mut materials, 0, &lane);
+        let band = Handle::<Image>::default();
+        let lit =
+            |colour: Color| crate::gameplay::ribbon::lit(colour, crate::gameplay::ribbon::REST);
+        let first = looks.tail(&mut materials, 0, &lane, &band);
         assert_ne!(first, lane, "never the lane's own material");
-        assert_eq!(looks.tail(&mut materials, 0, &lane), first);
+        assert_eq!(looks.tail(&mut materials, 0, &lane, &band), first);
+        let look = materials.get(&first).unwrap();
+        assert_eq!(look.base_color, lit(Color::srgb(0.1, 0.8, 0.2)));
+        // Light added to the board, shaped by the band's texture: an
+        // unlit surface draws no emissive at all.
+        assert!(look.unlit && look.alpha_mode == AlphaMode::Add);
+        assert_eq!(look.base_color_texture, Some(band.clone()));
+        assert_eq!(look.emissive, LinearRgba::BLACK);
 
-        materials.get_mut(&lane).unwrap().emissive = LinearRgba::rgb(2.0, 2.0, 0.5);
-        let tinted = looks.tail(&mut materials, 0, &lane);
+        materials.get_mut(&lane).unwrap().base_color = Color::srgb(0.9, 0.8, 0.2);
+        let tinted = looks.tail(&mut materials, 0, &lane, &band);
         assert_ne!(tinted, first);
         assert_eq!(
-            materials.get(&tinted).unwrap().emissive,
-            LinearRgba::rgb(2.0, 2.0, 0.5)
+            materials.get(&tinted).unwrap().base_color,
+            lit(Color::srgb(0.9, 0.8, 0.2))
         );
         assert_eq!(
-            materials.get(&first).unwrap().emissive,
-            LinearRgba::rgb(0.2, 1.0, 0.3),
+            materials.get(&first).unwrap().base_color,
+            lit(Color::srgb(0.1, 0.8, 0.2)),
             "a tail keeps the colour it was spawned with"
         );
 
-        let other_lane = looks.tail(&mut materials, 1, &lane);
+        let other_lane = looks.tail(&mut materials, 1, &lane, &band);
         assert_ne!(other_lane, tinted, "each lane keeps its own snapshot");
     }
 
@@ -5676,9 +5737,15 @@ mod sustain_look_tests {
         let mut materials = Assets::<StandardMaterial>::default();
         let mut looks = SustainLooks::default();
         let pale = Color::srgb(0.9, 0.95, 0.9);
-        let a = looks.core(&mut materials, 2, pale);
-        assert_eq!(looks.core(&mut materials, 2, pale), a);
-        assert_eq!(materials.get(&a).unwrap().emissive, pale.to_linear() * 1.6);
-        assert_ne!(looks.core(&mut materials, 2, Color::WHITE), a);
+        let line = Handle::<Image>::default();
+        let a = looks.core(&mut materials, 2, pale, &line);
+        assert_eq!(looks.core(&mut materials, 2, pale, &line), a);
+        let look = materials.get(&a).unwrap();
+        assert_eq!(
+            look.base_color,
+            crate::gameplay::ribbon::lit(pale, CORE_REST)
+        );
+        assert!(look.unlit && look.alpha_mode == AlphaMode::Add);
+        assert_ne!(looks.core(&mut materials, 2, Color::WHITE, &line), a);
     }
 }

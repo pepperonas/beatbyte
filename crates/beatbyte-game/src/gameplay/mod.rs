@@ -34,6 +34,7 @@ pub mod monitors;
 pub mod notes;
 pub mod pa;
 pub mod render_scale;
+pub mod ribbon;
 pub mod rig;
 pub mod spark3d;
 pub mod stage3d;

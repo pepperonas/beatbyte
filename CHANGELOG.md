@@ -14,6 +14,17 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.5] - 2026-11-30
+
+### Changed
+- A held note's tail is a band of light on the board, where it was a rod
+  lying on it: two soft rails with a faint fill between them and a pale core
+  on top. While the note is held the band brightens and pulses run down its
+  core into the fret, evenly spaced on every tail however long it is. The
+  whammy bar still bends it and adds to its light. A dropped or missed tail
+  is a grey ghost of its band. REDUCED FLASHING lights a held tail steadily,
+  without the throb and without the running pulses.
+
 ## [0.20.4] - 2026-11-30
 
 ### Changed
