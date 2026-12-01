@@ -14,6 +14,14 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.10] - 2026-12-01
+
+### Changed
+- Menus move. The rows of every list rise into place one after another when
+  the screen opens, and the selection's highlight fades from one row to the
+  next where it used to jump. Once a screen has settled it looks exactly as
+  before.
+
 ## [0.20.9] - 2026-12-01
 
 ### Changed

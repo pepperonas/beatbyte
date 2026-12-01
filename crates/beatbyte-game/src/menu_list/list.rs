@@ -59,6 +59,95 @@ impl<L: Send + Sync + 'static> Default for ListPanel<L> {
     }
 }
 
+/// A row on its way in: every list's rows rise into place one after
+/// another when the list is built (`docs/plans/aaa-look.md`, stage 6).
+/// Removed once the row has arrived, and the row is then exactly what
+/// it was built as.
+#[derive(Component)]
+pub struct RowEntry {
+    /// The row's place in its list: what its start is delayed by.
+    pub index: usize,
+    /// Seconds since the row was built.
+    pub age: f32,
+}
+
+impl RowEntry {
+    /// A row that has just been built.
+    #[must_use]
+    pub fn new(index: usize) -> Self {
+        RowEntry { index, age: 0.0 }
+    }
+}
+
+/// How far below its place a row starts, in pixels.
+pub const ENTRY_RISE: f32 = 10.0;
+/// How much later each row starts than the one above it, in seconds.
+pub const ENTRY_STAGGER: f32 = 0.018;
+/// The last row that waits longer than the one above: a list of forty
+/// rows must not take a second to arrive.
+pub const ENTRY_WAVE: usize = 10;
+
+/// How far below its place row `index` stands `age` seconds after its
+/// list was built; `None` once it has arrived. The whole list is in
+/// place within [`crate::motion::SLOW`]. Pure — pinned.
+#[must_use]
+pub fn entry_offset(index: usize, age: f32) -> Option<f32> {
+    let waited = index.min(ENTRY_WAVE) as f32 * ENTRY_STAGGER;
+    let t = (age - waited) / crate::motion::BASE;
+    if t >= 1.0 {
+        return None;
+    }
+    Some(ENTRY_RISE * (1.0 - crate::motion::ease(t)))
+}
+
+/// Carry every arriving row to its place. On the wall clock: the pause
+/// menu's rows arrive while the song's clock stands still.
+pub fn enter_rows(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    mut rows: Query<(Entity, &mut RowEntry, &mut Node)>,
+) {
+    for (entity, mut entry, mut node) in &mut rows {
+        match entry_offset(entry.index, entry.age) {
+            Some(below) => node.top = px(below),
+            None => {
+                node.top = Val::Auto;
+                commands.entity(entity).remove::<RowEntry>();
+            }
+        }
+        entry.age += time.delta_secs();
+    }
+}
+
+/// How long the selection's fill takes to leave a row and to arrive on
+/// the next: the cursor glides, where it used to jump.
+pub const GLIDE_S: f32 = crate::motion::QUICK;
+
+/// A row's fill on its way from `from` to `to` after `delta` seconds:
+/// most of the way within [`GLIDE_S`], and exactly `to` once it is
+/// close — a fill that never quite arrives is repainted for ever. A
+/// `delta` of zero is no animation at all: `to`, at once. Pure —
+/// pinned.
+#[must_use]
+pub fn glide(from: Color, to: Color, delta: f32) -> Color {
+    if delta <= 0.0 {
+        return to;
+    }
+    let (a, b) = (from.to_srgba(), to.to_srgba());
+    let share = 1.0 - (-4.0 * delta / GLIDE_S).exp();
+    let mixed = Srgba::new(
+        a.red + (b.red - a.red) * share,
+        a.green + (b.green - a.green) * share,
+        a.blue + (b.blue - a.blue) * share,
+        a.alpha + (b.alpha - a.alpha) * share,
+    );
+    let far = (mixed.red - b.red).abs()
+        + (mixed.green - b.green).abs()
+        + (mixed.blue - b.blue).abs()
+        + (mixed.alpha - b.alpha).abs();
+    if far < 0.01 { to } else { Color::Srgba(mixed) }
+}
+
 /// A row's frame — the marker, `Button` and the pointer position a
 /// click steps by — for a list whose rows carry their own content (the
 /// roster: a colour stripe, a name, a summary line).
@@ -113,7 +202,7 @@ pub fn spawn_row_at<L: Send + Sync + 'static>(
     label: &str,
     fixed: bool,
 ) {
-    let mut entity = panel.spawn(row_frame::<L>(index));
+    let mut entity = panel.spawn((row_frame::<L>(index), RowEntry::new(index)));
     if fixed {
         let mut node = ui_kit::row_node();
         node.flex_shrink = 0.0;
@@ -164,7 +253,12 @@ pub fn spawn_label_rows<'a, L: Send + Sync + 'static>(
 ) {
     for (index, label) in labels.into_iter().enumerate() {
         panel
-            .spawn((ListRow::<L>(index, PhantomData), Button, ui_kit::row()))
+            .spawn((
+                ListRow::<L>(index, PhantomData),
+                Button,
+                ui_kit::row(),
+                RowEntry::new(index),
+            ))
             .with_children(|row| {
                 row.spawn((
                     ListLabel::<L>(index, PhantomData),
@@ -397,6 +491,9 @@ impl<L: Send + Sync + 'static> ListInput<'_, '_, L> {
 /// The queries that paint list `L`.
 #[derive(SystemParam)]
 pub struct ListPaint<'w, 's, L: Send + Sync + 'static> {
+    /// The wall clock the selection glides on; without one (a test
+    /// that builds only the rows) every state is painted at once.
+    time: Option<Res<'w, Time<Real>>>,
     rows: Query<'w, 's, RowDress<L>>,
     labels: Query<'w, 's, LabelText<L>, Without<ListValue<L>>>,
     values: Query<'w, 's, ValueText<L>, Without<ListLabel<L>>>,
@@ -498,6 +595,7 @@ impl<L: Send + Sync + 'static> ListPaint<'_, '_, L> {
                 high_contrast,
             )
         };
+        let delta = self.time.as_ref().map_or(0.0, |time| time.delta_secs());
         for (row, mut node, mut background, mut border) in &mut self.rows {
             let display = if shown.contains(&row.0) {
                 Display::Flex
@@ -512,7 +610,7 @@ impl<L: Send + Sync + 'static> ListPaint<'_, '_, L> {
             }
             let style = style(row.0);
             if background.0 != style.background {
-                background.0 = style.background;
+                background.0 = glide(background.0, style.background, delta);
             }
             let accent_border = BorderColor::all(style.accent);
             if *border != accent_border {
@@ -570,6 +668,74 @@ pub fn follow_cursor<L: Send + Sync + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rows_rise_into_place_one_after_another_and_all_within_the_slow_token() {
+        assert_eq!(entry_offset(0, 0.0), Some(ENTRY_RISE));
+        // The second row is still waiting where the first has started.
+        let (first, second) = (entry_offset(0, 0.03), entry_offset(1, 0.03));
+        assert!(first < second, "{first:?} {second:?}");
+        let mut last = ENTRY_RISE + 1.0;
+        for step in 0..24 {
+            let now = entry_offset(0, step as f32 * 0.01).expect("on its way");
+            assert!(now < last && now >= 0.0);
+            last = now;
+        }
+        assert_eq!(entry_offset(0, crate::motion::BASE), None);
+        // Row forty waits no longer than row ten, and the whole list
+        // has arrived within the longest duration the interface has.
+        assert_eq!(entry_offset(40, 0.3), entry_offset(ENTRY_WAVE, 0.3));
+        assert_eq!(entry_offset(usize::MAX, crate::motion::SLOW), None);
+        assert!(entry_offset(ENTRY_WAVE, crate::motion::SLOW - 0.09).is_some());
+    }
+
+    #[test]
+    fn an_arrived_row_is_left_exactly_as_it_was_built() {
+        let mut app = App::new();
+        app.init_resource::<Time<Real>>()
+            .add_systems(Update, enter_rows);
+        let row = app
+            .world_mut()
+            .spawn((RowEntry::new(3), ui_kit::row_node()))
+            .id();
+        app.update();
+        let below = app.world().get::<Node>(row).expect("the row").top;
+        assert_eq!(below, px(ENTRY_RISE), "it starts below its place");
+        for _ in 0..40 {
+            app.world_mut()
+                .resource_mut::<Time<Real>>()
+                .advance_by(core::time::Duration::from_millis(16));
+            app.update();
+        }
+        assert!(app.world().get::<RowEntry>(row).is_none());
+        assert_eq!(
+            *app.world().get::<Node>(row).expect("the row"),
+            ui_kit::row_node()
+        );
+    }
+
+    #[test]
+    fn the_selection_glides_and_arrives_exactly() {
+        let (from, to) = (Color::NONE, Color::srgba(1.0, 0.85, 0.25, 0.12));
+        assert_eq!(glide(from, to, 0.0), to, "no clock, no animation");
+        let step = glide(from, to, 1.0 / 60.0);
+        let alpha = step.to_srgba().alpha;
+        assert!(alpha > 0.0 && alpha < 0.12, "one frame is {alpha}");
+        let mut fill = from;
+        let mut frames = 0;
+        while fill != to {
+            fill = glide(fill, to, 1.0 / 60.0);
+            frames += 1;
+            assert!(frames < 60, "the fill never arrives");
+        }
+        assert!(frames >= 3, "a jump: {frames} frames");
+        assert!(
+            frames as f32 / 60.0 < 2.5 * GLIDE_S,
+            "slow: {frames} frames"
+        );
+        // The same in both directions.
+        assert_ne!(glide(to, from, 1.0 / 60.0), from);
+    }
 
     #[test]
     fn a_window_paints_global_row_indices_and_hides_every_row_outside_it() {

@@ -29,7 +29,11 @@ impl Plugin for TransitionPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Fade>()
             .add_systems(Startup, spawn_overlay)
-            .add_systems(Update, run_fade);
+            .add_systems(Update, run_fade)
+            // How every list's rows arrive (`menu_list::list`): one
+            // system for all of them, here because this plugin is the
+            // one every screen already passes through.
+            .add_systems(Update, crate::menu_list::list::enter_rows);
         for state in [
             AppState::MainMenu,
             AppState::SongSelect,
