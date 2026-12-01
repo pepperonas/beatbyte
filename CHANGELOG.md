@@ -14,6 +14,16 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.14] - 2026-12-01
+
+### Added
+- The room lights what is shiny in it. Each song bakes a small environment map
+  of the venue (the moving heads in their tones, the backline, the warm riser,
+  the LED wall), and the deck, the rails and the gems reflect it instead of a
+  flat grey; the floor under the rig now carries the rig's colour. The board
+  itself barely mirrors anything, so the notes keep their contrast. The menu's
+  stage wears the same map. Not under GRAPHICS: MINIMAL.
+
 ## [0.20.13] - 2026-12-01
 
 ### Added

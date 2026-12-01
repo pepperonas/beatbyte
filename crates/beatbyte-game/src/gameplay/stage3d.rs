@@ -2178,6 +2178,8 @@ pub fn setup_stage(
     // tonemapping step that runs anyway (`grade.rs`).
     if venue(&settings) {
         stage_camera.insert(super::grade::Look::current().grading());
+        // The room as the shiny things see it (`room_light.rs`).
+        stage_camera.insert(super::room_light::room_light(&stage, &mut images));
     }
     // Bloom, and the Hdr it requires. Every camera on the window
     // must agree on HDR — an SDR 2D camera over an HDR stage camera
@@ -2438,6 +2440,11 @@ pub fn setup_stage(
                 uv_transform: bevy::math::Affine2::from_scale(Vec2::new(1.0, 26.0)),
                 perceptual_roughness: 0.42,
                 metallic: 0.2,
+                // A reading surface: it mirrors the room barely at
+                // all. At the default 0.5 the room's environment map
+                // laid the rig over the board as a red haze and took
+                // the notes' contrast with it.
+                reflectance: 0.12,
                 ..default()
             })),
             HypeTinted {

@@ -128,6 +128,7 @@ fn build_menu_stage(
         },
         stage3d::venue_fog(stage),
     ));
+    camera.insert(super::room_light::room_light(&stage, &mut images));
     // The riser's key, as in a song: the one warm thing in the room.
     commands.spawn((
         Stage3d,
