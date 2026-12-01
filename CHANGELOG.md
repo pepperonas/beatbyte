@@ -14,6 +14,14 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.12] - 2026-12-01
+
+### Added
+- The stage idles behind the main menu: the empty room the songs are played
+  in, its moving heads sweeping and the camera drifting slowly, under a dark
+  veil so the menu stays the thing that is read. Not under GRAPHICS: MINIMAL,
+  and gone the moment the menu is left.
+
 ## [0.20.11] - 2026-12-01
 
 ### Added

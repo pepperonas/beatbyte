@@ -400,6 +400,21 @@ pub fn board_span() -> (f32, f32) {
     )
 }
 
+/// The dark the room's far end fades into, as the stage camera wears
+/// it — the song's and the menu's alike.
+#[must_use]
+pub(super) fn venue_fog(stage: crate::theme::Theme) -> bevy::pbr::DistanceFog {
+    bevy::pbr::DistanceFog {
+        color: stage.background.mix(&Color::BLACK, 0.85),
+        directional_light_color: Color::NONE,
+        directional_light_exponent: 8.0,
+        falloff: bevy::pbr::FogFalloff::Linear {
+            start: FOG_START,
+            end: FOG_END,
+        },
+    }
+}
+
 /// Where a player's rail runs, in world x: `side` is −1 (left) or +1
 /// (right). The same arithmetic `setup_stage` places the rails with,
 /// so the rail fire's embers are born on the rail and not beside it.
@@ -1727,8 +1742,8 @@ const VENUE_SIDE: f32 = 25.0;
 /// venue art, because every asset in this repository has to be
 /// original or CC0, and a stage that reads as "a room with lights" is
 /// what the space actually needs.
-#[allow(clippy::too_many_arguments)] // one call site, every piece named
-fn spawn_venue(
+#[allow(clippy::too_many_arguments)] // every piece named
+pub(super) fn spawn_venue(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
@@ -2184,15 +2199,7 @@ pub fn setup_stage(
     // distance ~21–31) darkens to about half, the back wall (~45)
     // recedes to a fifth. Never to full black, or the venue would
     // be a hole.
-    stage_camera.insert(bevy::pbr::DistanceFog {
-        color: stage.background.mix(&Color::BLACK, 0.85),
-        directional_light_color: Color::NONE,
-        directional_light_exponent: 8.0,
-        falloff: bevy::pbr::FogFalloff::Linear {
-            start: FOG_START,
-            end: FOG_END,
-        },
-    });
+    stage_camera.insert(venue_fog(stage));
 
     // Key light down the neck plus a soft fill, so gems read as
     // spheres rather than flat discs.

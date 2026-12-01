@@ -32,6 +32,7 @@ pub mod impact;
 pub mod inlay;
 pub mod input;
 pub mod lightshow;
+pub mod menu_stage;
 pub mod miss_feedback;
 pub mod monitors;
 pub mod notes;
@@ -623,7 +624,8 @@ impl Plugin for GameplayPlugin {
             )
             .add_plugins(stage3d::Stage3dPlugin)
             .add_plugins(render_scale::RenderScalePlugin)
-            .add_plugins(grade::GradePlugin);
+            .add_plugins(grade::GradePlugin)
+            .add_plugins(menu_stage::MenuStagePlugin);
     }
 }
 
