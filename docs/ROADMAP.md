@@ -46,8 +46,10 @@ tests, clippy and rustdoc ran).*
 - [x] Stage 3, the board (0.20.8, `gameplay/inlay.rs`, `fret_wire_mesh`):
   round fret wires with a crown highlight, pearl diamond inlays between the
   lanes every second bar, and a string that rings when its note is hit.
-  Judged on photographs. Not yet: the readability check of the lane colours
-  against the board, which closes the stage.
+  Judged on photographs.
+- [x] Stage 3 closed (2026-12-01): the player played the new neck and found
+  the lane colours readable. That is the player's judgment; the contrast
+  against the board was not measured again.
 - [ ] Stage 0: the far point lights under 120 Hz on the M1, the look board on
   both Macs.
 - [ ] Stages 1 to 7 as in the plan.
