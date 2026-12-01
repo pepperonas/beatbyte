@@ -14,6 +14,15 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.6] - 2026-12-01
+
+### Changed
+- Hype charges the board instead of only tinting it. While it runs, thin
+  filaments of light travel along the neck, away from the player and against
+  the notes, dense beside the rails and sparse in the middle where the notes
+  are read. They fade in and out with Hype and scale with EFFECTS INTENSITY.
+  REDUCED FLASHING slows them to a drift.
+
 ## [0.20.5] - 2026-11-30
 
 ### Changed

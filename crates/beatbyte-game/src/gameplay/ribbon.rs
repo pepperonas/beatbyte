@@ -81,7 +81,7 @@ pub fn pulse_profile(phase: f32) -> f32 {
     PULSE_FLOOR + (1.0 - PULSE_FLOOR) * (1.0 - phase).powi(3)
 }
 
-fn image(width: usize, height: usize, alpha: impl Fn(f32, f32) -> f32) -> Image {
+pub(super) fn image(width: usize, height: usize, alpha: impl Fn(f32, f32) -> f32) -> Image {
     let mut data = Vec::with_capacity(width * height * 4);
     for y in 0..height {
         for x in 0..width {

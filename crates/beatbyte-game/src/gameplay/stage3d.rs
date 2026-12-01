@@ -390,6 +390,16 @@ pub fn instrument_board_color(stage: crate::theme::Theme) -> Color {
     stage.background.mix(&Color::srgb(0.11, 0.08, 0.06), 0.62)
 }
 
+/// The board's middle along the neck (world z) and its length: what
+/// anything laid on the whole board is placed and stretched by.
+#[must_use]
+pub fn board_span() -> (f32, f32) {
+    (
+        -HIGHWAY_LENGTH / 2.0 + HIGHWAY_BEHIND / 2.0,
+        HIGHWAY_LENGTH + HIGHWAY_BEHIND,
+    )
+}
+
 /// Where a player's rail runs, in world x: `side` is −1 (left) or +1
 /// (right). The same arithmetic `setup_stage` places the rails with,
 /// so the rail fire's embers are born on the rail and not beside it.
@@ -3852,6 +3862,7 @@ impl Plugin for Stage3dPlugin {
                 super::band::spawn_band,
                 super::flame::spawn_flames,
                 super::arc::spawn_arcs,
+                super::charge::spawn_charge,
                 super::strike::spawn_strikes,
             )
                 .chain()
@@ -3876,7 +3887,12 @@ impl Plugin for Stage3dPlugin {
                 super::flame::drive_flames,
                 super::flame::drive_embers,
                 // Grouped: the tuple is at Bevy's cap.
-                (super::arc::crackle_arcs, super::strike::drive_strikes).chain(),
+                (
+                    super::arc::crackle_arcs,
+                    super::strike::drive_strikes,
+                    super::charge::drive_charge,
+                )
+                    .chain(),
                 apply_note_events,
                 sync_phrase_rims,
                 super::rig::sweep_beams,

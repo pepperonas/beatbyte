@@ -14,6 +14,7 @@
 pub mod arc;
 pub mod backline;
 pub mod band;
+pub mod charge;
 pub mod crowd;
 pub mod crowd_cards;
 pub mod debug_overlay;
