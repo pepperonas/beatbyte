@@ -14,6 +14,15 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.9] - 2026-12-01
+
+### Changed
+- The HUD has weight. The score rolls up to its value instead of jumping. The
+  multiplier is thrown large when it changes and lands with one swing. The
+  rock meter's needle lags the meter, swings a little past and settles. A
+  lost streak of ten or more shows itself break: the number stays for a moment
+  in the miss colour, then drops, tips and fades.
+
 ## [0.20.8] - 2026-12-01
 
 ### Changed

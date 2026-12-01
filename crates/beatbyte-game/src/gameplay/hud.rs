@@ -196,6 +196,11 @@ pub struct StreakPop {
     pub seen: u32,
     /// Seconds since it last rose.
     pub age: f32,
+    /// The streak that was just lost and for how long it has been
+    /// falling, while the counter shows it break.
+    pub broken: Option<(u32, f32)>,
+    /// Where the counter rests; set the first time it is animated.
+    pub home: Option<Vec3>,
 }
 
 /// The needle's rotation for a meter level, radians. The sweep runs
@@ -214,6 +219,39 @@ pub fn gauge_angle(meter: f32) -> f32 {
 pub fn pop_scale(age: f32) -> f32 {
     let t = (age / 0.2).clamp(0.0, 1.0);
     1.0 + 0.4 * (1.0 - t) * (1.0 - t)
+}
+
+/// The shortest streak whose loss is shown: under it a miss costs
+/// nothing worth mourning, and early in a song every miss would.
+pub const BREAK_MIN: u32 = 10;
+
+/// A lost streak's counter at `age` seconds after the miss: how far it
+/// has dropped (pixels), how much of it is left to see (0 to 1) and
+/// how far it has tipped (radians). `None` once it is gone, after
+/// [`crate::motion::SLOW`]. It hangs for a moment before it falls —
+/// long enough to read the number that was lost. Pure — pinned.
+#[must_use]
+pub fn broken_pose(age: f32) -> Option<(f32, f32, f32)> {
+    let slow = crate::motion::SLOW;
+    if !(0.0..slow).contains(&age) {
+        return None;
+    }
+    let t = age / slow;
+    // The fall: nothing for the first fifth, then gathering speed.
+    let fall = ((t - 0.2) / 0.8).max(0.0).powi(2);
+    Some((22.0 * fall, 1.0 - fall, -0.14 * fall))
+}
+
+/// The multiplier's scale `age` seconds after it changed: thrown
+/// large and landing with one swing under its rest size
+/// ([`crate::motion::settle`] over [`crate::motion::BASE`]). Pure —
+/// pinned.
+#[must_use]
+pub fn multiplier_scale(age: f32) -> f32 {
+    if !age.is_finite() || age < 0.0 {
+        return 1.0;
+    }
+    1.0 + 0.5 * (1.0 - crate::motion::settle(age / crate::motion::BASE))
 }
 
 /// Scale and glow of the score counter after its value changes.
@@ -877,7 +915,12 @@ fn spawn_solo_panels(commands: &mut Commands, font: &UiFont, shapes: &crate::sha
     commands.spawn((
         GameplayScreen,
         ComboText(0),
-        StreakPop { seen: 0, age: 1.0 },
+        StreakPop {
+            seen: 0,
+            age: 1.0,
+            broken: None,
+            home: None,
+        },
         Text2d::new(""),
         font.text(14.0),
         TextColor(palette::TEXT),
@@ -1214,12 +1257,15 @@ const STAR_SPIN: f32 = 0.9;
 /// Push session numbers into every player's HUD.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn update_huds(
+    time: Res<Time>,
     players: Query<(&PlayerIndex, &PlayerSession)>,
     steps: Res<HypeSteps>,
     effects: Res<crate::gameplay::fx::EffectSettings>,
+    mut rolled: Local<Vec<f64>>,
+    mut needle: Local<Option<crate::motion::Follower>>,
     mut texts: ParamSet<(
         Query<(&ScoreText, &mut TextSpan)>,
-        Query<(&ComboText, &mut Text2d)>,
+        Query<(&ComboText, &mut Text2d, Option<&StreakPop>)>,
         Query<(&MultiplierText, &mut Text2d, &mut TextColor)>,
         Query<(&mut Text2d, &mut ScorePulse)>,
         Query<&mut Text2d, With<HypeReadyText>>,
@@ -1259,15 +1305,26 @@ pub fn update_huds(
     for (index, player) in &players {
         let perf = player.session.performance();
 
+        // The counter rolls up to the score instead of jumping to it.
+        if rolled.len() <= index.0 {
+            rolled.resize(index.0 + 1, 0.0);
+        }
+        rolled[index.0] =
+            crate::motion::roll(rolled[index.0], perf.score() as f64, time.delta_secs());
+        let shown = rolled[index.0].round() as u64;
         for (marker, mut span) in &mut texts.p0() {
             if marker.0 == index.0 {
-                let score = perf.score().to_string();
+                let score = shown.to_string();
                 if span.0 != score {
                     span.0 = score;
                 }
             }
         }
-        for (marker, mut text) in &mut texts.p1() {
+        for (marker, mut text, pop) in &mut texts.p1() {
+            // A counter showing its streak break is the animator's.
+            if pop.is_some_and(|pop| pop.broken.is_some()) {
+                continue;
+            }
             if marker.0 == index.0 {
                 let combo = if perf.streak() >= 2 {
                     format!("{} COMBO", perf.streak())
@@ -1324,7 +1381,13 @@ pub fn update_huds(
         // The solo dial's needle sweeps with the ROCK meter; the tube
         // beside it fills with Hype.
         if index.0 == 0 {
-            let rotation = Quat::from_rotation_z(gauge_angle(perf.meter() as f32));
+            // The needle has weight: it lags the meter, swings a
+            // little past and settles.
+            let meter = perf.meter() as f32;
+            let swung = needle
+                .get_or_insert(crate::motion::Follower::at(meter))
+                .follow(meter, time.delta_secs());
+            let rotation = Quat::from_rotation_z(gauge_angle(swung));
             for mut transform in &mut needles {
                 if transform.rotation != rotation {
                     transform.rotation = rotation;
@@ -1348,7 +1411,7 @@ pub fn update_huds(
                 pulse.seen = perf.score();
                 pulse.age = 0.0;
             }
-            let digits = perf.score().checked_ilog10().map_or(1, |d| d as usize + 1);
+            let digits = shown.checked_ilog10().map_or(1, |d| d as usize + 1);
             let wanted = "0".repeat(SCORE_DIGITS.saturating_sub(digits));
             if pad.0 != wanted {
                 pad.0 = wanted;
@@ -1478,22 +1541,69 @@ pub fn credited_step(event: &SessionEvent) -> Option<usize> {
 }
 
 /// Make the streak counter POP as it counts up: every rise swells
-/// the number and lets it settle — the count is felt, not read.
+/// the number and lets it settle — the count is felt, not read. And
+/// when a streak of [`BREAK_MIN`] or more is lost, show it break: the
+/// lost number stays for a moment in the miss colour, then drops,
+/// tips and fades ([`broken_pose`]).
 pub fn pop_streak(
     time: Res<Time>,
     players: Query<(&PlayerIndex, &PlayerSession)>,
-    mut counters: Query<(&ComboText, &mut StreakPop, &mut Transform)>,
+    mut counters: Query<(
+        &ComboText,
+        &mut StreakPop,
+        &mut Transform,
+        &mut Text2d,
+        &mut TextColor,
+    )>,
 ) {
-    for (marker, mut pop, mut transform) in &mut counters {
+    let delta = time.delta_secs();
+    for (marker, mut pop, mut transform, mut text, mut color) in &mut counters {
         let Some((_, player)) = players.iter().find(|(index, _)| index.0 == marker.0) else {
             continue;
         };
+        let home = *pop.home.get_or_insert(transform.translation);
         let streak = player.session.performance().streak();
         if streak > pop.seen {
             pop.age = 0.0;
         }
+        if streak < pop.seen && pop.seen >= BREAK_MIN {
+            pop.broken = Some((pop.seen, 0.0));
+        } else if let Some((lost, age)) = pop.broken {
+            pop.broken = Some((lost, age + delta));
+        }
         pop.seen = streak;
-        pop.age += time.delta_secs();
+        pop.age += delta;
+
+        // A new streak worth showing ends the mourning at once.
+        let pose = match pop.broken {
+            Some((lost, age)) if streak < 2 => broken_pose(age).map(|pose| (lost, pose)),
+            _ => None,
+        };
+        if let Some((lost, (drop, left, tilt))) = pose {
+            let line = format!("{lost} COMBO");
+            if text.0 != line {
+                text.0 = line;
+            }
+            color.set_if_neq(TextColor(palette::MISS.with_alpha(left)));
+            transform.translation = home - Vec3::Y * drop;
+            transform.rotation = Quat::from_rotation_z(tilt);
+            transform.scale = Vec3::ONE;
+            continue;
+        }
+        if pop.broken.take().is_some() {
+            // Put the counter back exactly as it was built.
+            let line = if streak >= 2 {
+                format!("{streak} COMBO")
+            } else {
+                String::new()
+            };
+            if text.0 != line {
+                text.0 = line;
+            }
+            color.set_if_neq(TextColor(palette::TEXT));
+            transform.translation = home;
+            transform.rotation = Quat::IDENTITY;
+        }
         let scale = pop_scale(pop.age);
         transform.scale = Vec3::splat(scale);
     }
@@ -1516,7 +1626,7 @@ pub fn pop_multiplier(
         }
         pop.seen = multiplier;
         pop.age += time.delta_secs();
-        transform.scale = Vec3::splat(pop_scale(pop.age));
+        transform.scale = Vec3::splat(multiplier_scale(pop.age));
     }
 }
 
@@ -2665,5 +2775,163 @@ mod ribbon_clock_tests {
             .advance_by(std::time::Duration::from_millis(600));
         app.update();
         assert_eq!(text(&app), "0:11 / 3:24");
+    }
+}
+
+#[cfg(test)]
+mod motion_tests {
+    use super::*;
+    use crate::motion::{BASE, SLOW};
+
+    #[test]
+    fn a_lost_streak_hangs_then_falls_tips_and_fades() {
+        assert_eq!(broken_pose(-0.1), None);
+        assert_eq!(broken_pose(SLOW), None);
+        // Readable first: nothing moves for the first tenth of a second.
+        assert_eq!(broken_pose(0.0), Some((0.0, 1.0, 0.0)));
+        assert_eq!(broken_pose(SLOW * 0.2), Some((0.0, 1.0, 0.0)));
+        let mut last = (0.0, 1.0, 0.0);
+        for step in 1..50 {
+            let now = broken_pose(SLOW * (0.2 + 0.8 * step as f32 / 50.0)).expect("falling");
+            assert!(now.0 > last.0 && now.1 < last.1 && now.2 < last.2);
+            last = now;
+        }
+        assert!(last.0 > 20.0 && last.1 < 0.05, "it lands at {last:?}");
+    }
+
+    #[test]
+    fn the_multiplier_is_thrown_large_and_lands_with_one_swing() {
+        assert_eq!(multiplier_scale(-1.0), 1.0);
+        assert_eq!(multiplier_scale(f32::NAN), 1.0);
+        assert!((multiplier_scale(0.0) - 1.5).abs() < 1e-6);
+        assert_eq!(multiplier_scale(BASE), 1.0);
+        assert_eq!(multiplier_scale(10.0), 1.0);
+        let low = (0..=100)
+            .map(|i| multiplier_scale(BASE * i as f32 / 100.0))
+            .fold(2.0f32, f32::min);
+        assert!(low < 0.97 && low > 0.9, "the swing under rest is {low}");
+    }
+
+    fn world() -> App {
+        use beatbyte_core::{
+            Difficulty, Lane, LaneSet, NoteEvent, ScoreConfig, TempoMap, TimingWindows, Track,
+            TrackSession,
+        };
+        let mut app = App::new();
+        app.init_resource::<Time>().add_systems(Update, pop_streak);
+        let notes = (0..14)
+            .map(|i| NoteEvent::tap(1.0 + f64::from(i) * 0.5, LaneSet::single(Lane::Three)))
+            .collect();
+        let track = Track::new(
+            Difficulty::Medium,
+            TempoMap::constant(120.0, 0.0),
+            notes,
+            vec![],
+        )
+        .expect("valid track");
+        app.world_mut().spawn((
+            PlayerIndex(0),
+            PlayerSession {
+                session: TrackSession::new(track, TimingWindows::default(), ScoreConfig::default()),
+                frame_events: Vec::new(),
+                spawn_cursor: 0,
+            },
+        ));
+        app.world_mut().spawn((
+            ComboText(0),
+            StreakPop {
+                seen: 0,
+                age: 1.0,
+                broken: None,
+                home: None,
+            },
+            Text2d::new(""),
+            TextColor(palette::TEXT),
+            Transform::from_xyz(10.0, 20.0, 5.0),
+        ));
+        app
+    }
+
+    fn step(app: &mut App, ms: u64) {
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(core::time::Duration::from_millis(ms));
+        app.update();
+    }
+
+    fn play(app: &mut App, notes: usize) {
+        use beatbyte_core::{GameInput, InputKind, Lane};
+        let mut players = app.world_mut().query::<&mut PlayerSession>();
+        let mut player = players.single_mut(app.world_mut()).expect("a player");
+        let mut events = Vec::new();
+        for i in 0..notes {
+            let at = 1.0 + i as f64 * 0.5;
+            for kind in [
+                InputKind::FretDown(Lane::Three),
+                InputKind::Strum,
+                InputKind::FretUp(Lane::Three),
+            ] {
+                player
+                    .session
+                    .handle(GameInput { time_s: at, kind }, &mut events);
+            }
+        }
+    }
+
+    fn counter(app: &mut App) -> (String, Color, Transform) {
+        app.world_mut()
+            .query_filtered::<(&Text2d, &TextColor, &Transform), With<ComboText>>()
+            .single(app.world())
+            .map(|(text, color, transform)| (text.0.clone(), color.0, *transform))
+            .expect("the counter")
+    }
+
+    fn miss(app: &mut App, to_s: f64) {
+        let mut players = app.world_mut().query::<&mut PlayerSession>();
+        let mut player = players.single_mut(app.world_mut()).expect("a player");
+        player.session.advance(to_s, &mut Vec::new());
+        assert_eq!(player.session.performance().streak(), 0);
+    }
+
+    #[test]
+    fn losing_a_long_streak_shows_the_number_break_and_puts_the_counter_back() {
+        let mut app = world();
+        play(&mut app, 10);
+        step(&mut app, 16);
+        miss(&mut app, 7.0);
+        step(&mut app, 16);
+        let (text, colour, at) = counter(&mut app);
+        assert_eq!(text, "10 COMBO", "the lost streak is named");
+        assert_eq!(colour.with_alpha(1.0), palette::MISS);
+        assert_eq!(at.translation, Vec3::new(10.0, 20.0, 5.0), "it hangs first");
+        step(&mut app, 300);
+        let (_, colour, at) = counter(&mut app);
+        assert!(
+            at.translation.y < 15.0,
+            "it has not fallen: {}",
+            at.translation.y
+        );
+        assert!(colour.alpha() < 0.8 && at.rotation != Quat::IDENTITY);
+        // Gone, and the counter is as it was built.
+        step(&mut app, 300);
+        step(&mut app, 16);
+        let (text, colour, at) = counter(&mut app);
+        assert_eq!(text, "");
+        assert_eq!(colour, palette::TEXT);
+        assert_eq!(at.translation, Vec3::new(10.0, 20.0, 5.0));
+        assert_eq!(at.rotation, Quat::IDENTITY);
+    }
+
+    #[test]
+    fn a_short_streak_breaks_without_ceremony() {
+        let mut app = world();
+        play(&mut app, 4);
+        step(&mut app, 16);
+        miss(&mut app, 4.0);
+        step(&mut app, 16);
+        let (_, colour, at) = counter(&mut app);
+        assert_eq!(colour, palette::TEXT);
+        assert_eq!(at.translation, Vec3::new(10.0, 20.0, 5.0));
+        const { assert!(BREAK_MIN >= 8) };
     }
 }

@@ -33,6 +33,7 @@ pub mod loudness;
 pub mod mc;
 pub mod menu;
 pub mod menu_list;
+pub mod motion;
 pub mod multiplayer;
 pub mod mute;
 pub mod note_preview;
