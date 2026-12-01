@@ -14,6 +14,16 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.7] - 2026-12-01
+
+### Added
+- The neck answers a streak and a miss. When the multiplier climbs a step, a
+  band of light runs from the strike line down the board and the camera leans
+  in for a moment (not with SCREEN SHAKE off). A miss takes colour out of the
+  picture for an instant and sets the missed lane's string buzzing; an
+  overstrum shakes all five strings a little. Both scale with EFFECTS
+  INTENSITY, the miss also with MISS INTENSITY; REDUCED FLASHING dims the band.
+
 ## [0.20.6] - 2026-12-01
 
 ### Changed

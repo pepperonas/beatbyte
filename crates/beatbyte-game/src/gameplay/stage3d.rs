@@ -2587,6 +2587,8 @@ pub fn setup_stage(
                 GameplayScreen,
                 Stage3d,
                 on_the_neck(),
+                // What a miss sets buzzing (`answer.rs`).
+                super::answer::NeckString::at(player, lane, lane_x(&layout, player, lane)),
                 Mesh3d(lane_strip.clone()),
                 MeshMaterial3d(string_material.clone()),
                 Transform::from_xyz(lane_x(&layout, player, lane), 0.005, centre),
@@ -3863,6 +3865,7 @@ impl Plugin for Stage3dPlugin {
                 super::flame::spawn_flames,
                 super::arc::spawn_arcs,
                 super::charge::spawn_charge,
+                super::answer::spawn_answers,
                 super::strike::spawn_strikes,
             )
                 .chain()
@@ -3891,6 +3894,7 @@ impl Plugin for Stage3dPlugin {
                     super::arc::crackle_arcs,
                     super::strike::drive_strikes,
                     super::charge::drive_charge,
+                    super::answer::drive_answers,
                 )
                     .chain(),
                 apply_note_events,
