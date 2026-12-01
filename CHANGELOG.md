@@ -14,6 +14,14 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.11] - 2026-12-01
+
+### Added
+- The results arrive in turn. The accuracy bar fills, the judgment counts roll
+  up one after another, and the run's stars land one by one: five for an S,
+  four for an A, down to none for an E or a failed run. The whole reveal is
+  over a little after a second.
+
 ## [0.20.10] - 2026-12-01
 
 ### Changed

@@ -6,7 +6,7 @@ holds the work itself.
 
 ## The 2026 look (IN PROGRESS 2026-11-29 — plan `docs/plans/aaa-look.md`)
 
-*Verified: 2343 tests in the source inventory, including documentation examples.
+*Verified: 2346 tests in the source inventory, including documentation examples.
 Pictures were taken offscreen on the M1 with its screen locked and looked at:
 the board before the grade, and "Never Gonna Give You Up" at 20 s and 32 s
 with three settings of it. NOT verified: any of it on the 2015 (its screen was
@@ -57,9 +57,12 @@ tests, clippy and rustdoc ran).*
 - [x] Stage 6, the menus (0.20.10, `menu_list::list`): rows rise in
   staggered, the selection's fill glides between rows; both in the shared
   renderer, so every list screen has them. A settled screen is pixel for
-  pixel what it was. Not yet: the results screen, screens handing over
+  pixel what it was.
+- [x] Stage 6, the results (0.20.11): the accuracy bar fills, the counts roll
+  up in turn, and the grade's stars land one by one. Not on the outro's
+  beat: the results screen has no song clock. Not yet: screens handing over
   shared elements, the stage idling behind the main menu, and moving the
-  HUD's older pops onto the tokens.
+  older pops (the HUD's, the grade's, the score's) onto the tokens.
 - [ ] Stage 0: the far point lights under 120 Hz on the M1, the look board on
   both Macs.
 - [ ] Stages 1 to 7 as in the plan.

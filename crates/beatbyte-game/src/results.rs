@@ -33,6 +33,7 @@ impl Plugin for ResultsPlugin {
                         results_input,
                         animate_grade,
                         count_up_score,
+                        reveal_results,
                     )
                         .chain(),
                 )
@@ -302,6 +303,130 @@ struct GradeSlam {
     tone: Color,
 }
 
+/// How many stars a run can earn.
+pub const STARS: usize = 5;
+/// A landed star's size, in pixels.
+const STAR_PX: f32 = 22.0;
+/// When the accuracy bar starts to fill, seconds after the screen opens.
+const BAR_START: f32 = 0.15;
+/// When the first judgment count starts to roll.
+const TALLY_START: f32 = 0.25;
+/// When the first star lands.
+const STAR_START: f32 = 0.5;
+
+/// How many stars a grade earns: the letter, as the genre counts it.
+/// A failed run and an E earn none. Pure — pinned.
+#[must_use]
+pub fn star_count(grade: &str) -> usize {
+    match grade {
+        "S" => 5,
+        "A" => 4,
+        "B" => 3,
+        "C" => 2,
+        "D" => 1,
+        _ => 0,
+    }
+}
+
+/// A part of the results that arrives in its turn. The whole reveal is
+/// over a little after a second, and every part ends exactly on the
+/// value the run earned.
+#[derive(Component, Clone, Copy, Debug, PartialEq)]
+enum Reveal {
+    /// The accuracy bar filling to `percent` of its track.
+    Bar {
+        /// The share it fills, 0 to 100.
+        percent: f32,
+        /// Seconds after the screen opens.
+        start: f32,
+    },
+    /// A count rolling up from zero.
+    Count {
+        /// The value it ends on.
+        target: u32,
+        /// Seconds after the screen opens.
+        start: f32,
+    },
+    /// A star landing.
+    Star {
+        /// Seconds after the screen opens.
+        start: f32,
+    },
+}
+
+/// How long a reveal part has been on screen; `INFINITY` once it has
+/// arrived and nothing more is written.
+#[derive(Component)]
+struct RevealAge(f32);
+
+/// What a reveal part shows `age` seconds after the screen opened, as
+/// a share of its final value: 0 before its start, 1 from its arrival
+/// (`None` then: it is done). The bar and the counts ease in over
+/// [`crate::motion::SLOW`] and [`crate::motion::BASE`]; a star swings
+/// past its size and settles. Pure — pinned.
+#[must_use]
+fn reveal_share(part: Reveal, age: f32) -> Option<f32> {
+    use crate::motion::{BASE, SLOW, ease, settle};
+    let (start, length) = match part {
+        Reveal::Bar { start, .. } => (start, SLOW),
+        Reveal::Count { start, .. } | Reveal::Star { start } => (start, BASE),
+    };
+    let t = (age - start) / length;
+    if t >= 1.0 {
+        return None;
+    }
+    Some(match part {
+        Reveal::Star { .. } => settle(t),
+        _ => ease(t),
+    })
+}
+
+/// Bring the bar, the counts and the stars in.
+fn reveal_results(
+    time: Res<Time>,
+    mut parts: Query<(
+        &Reveal,
+        &mut RevealAge,
+        Option<&mut Node>,
+        Option<&mut Text>,
+    )>,
+) {
+    for (part, mut age, node, text) in &mut parts {
+        if !age.0.is_finite() {
+            continue;
+        }
+        let share = reveal_share(*part, age.0);
+        let shown = share.unwrap_or(1.0);
+        match (*part, node, text) {
+            (Reveal::Bar { percent, .. }, Some(mut node), _) => {
+                node.width = Val::Percent(percent * shown);
+            }
+            (Reveal::Count { target, .. }, _, Some(mut text)) => {
+                let value = (f64::from(target) * f64::from(shown)).round() as u32;
+                // Nothing before its turn; from then on a number.
+                let line = if share == Some(0.0) && target > 0 {
+                    String::new()
+                } else {
+                    value.to_string()
+                };
+                if text.0 != line {
+                    text.0 = line;
+                }
+            }
+            (Reveal::Star { .. }, Some(mut node), _) => {
+                node.width = px(STAR_PX * shown);
+                node.height = px(STAR_PX * shown);
+            }
+            _ => {}
+        }
+        age.0 = if share.is_some() {
+            age.0 + time.delta_secs()
+        } else {
+            f32::INFINITY
+        };
+    }
+}
+
 /// The score ticks up from zero.
 #[derive(Component)]
 struct ScoreCountUp {
@@ -321,6 +446,7 @@ fn spawn_results(
     mut offer: ResMut<FeedbackOffer>,
     taste: Option<Res<crate::taste::TasteTest>>,
     font: Res<UiFont>,
+    shapes: Option<Res<crate::shapes::LaneShapes>>,
 ) {
     let Some(results) = results else {
         return;
@@ -388,7 +514,8 @@ fn spawn_results(
         .spawn((ResultsScreen, ui_kit::screen_root()))
         .with_children(|parent| {
             if solo {
-                spawn_solo(parent, &results, new_record, &font);
+                let star = shapes.as_ref().map(|shapes| shapes.star());
+                spawn_solo(parent, &results, new_record, &font, star);
             } else {
                 spawn_multi(parent, &results, &font);
             }
@@ -426,7 +553,14 @@ fn spawn_results(
 }
 
 /// One judgment row: a colour chip, its name, and how many.
-fn tally(parent: &mut ChildSpawnerCommands, font: &UiFont, label: &str, count: u32, colour: Color) {
+fn tally(
+    parent: &mut ChildSpawnerCommands,
+    font: &UiFont,
+    label: &str,
+    count: u32,
+    colour: Color,
+    place: usize,
+) {
     parent.spawn(ui_kit::row()).with_children(|row| {
         // ONE Node, not two: an explicit `Node` beside `label_node()`
         // puts two of the same component in one bundle, and Bevy
@@ -457,7 +591,13 @@ fn tally(parent: &mut ChildSpawnerCommands, font: &UiFont, label: &str, count: u
             ));
         });
         row.spawn((
-            Text::new(count.to_string()),
+            // A count rolls up in its turn; a zero has nothing to roll.
+            Reveal::Count {
+                target: count,
+                start: TALLY_START + place as f32 * crate::motion::QUICK,
+            },
+            RevealAge(0.0),
+            Text::new(if count == 0 { "0" } else { "" }),
             font.text(ui_kit::ROW),
             TextColor(if count == 0 {
                 palette::dimmed(palette::TEXT_DIM, 0.6)
@@ -474,6 +614,7 @@ fn spawn_solo(
     results: &LastResults,
     new_record: bool,
     font: &UiFont,
+    star: Option<Handle<Image>>,
 ) {
     let perf = &results.players[0].performance;
     let counts = perf.counts();
@@ -560,6 +701,56 @@ fn spawn_solo(
                         font.text(30.0),
                         TextColor(palette::TEXT),
                     ));
+                    // The stars: as many as the grade earned land one
+                    // after another; the rest stay dim outlines.
+                    if let Some(star) = star.as_ref() {
+                        let earned = star_count(grade);
+                        block
+                            .spawn(Node {
+                                column_gap: px(4),
+                                align_items: AlignItems::Center,
+                                ..default()
+                            })
+                            .with_children(|stars| {
+                                for index in 0..STARS {
+                                    let lit = index < earned;
+                                    let mut slot = stars.spawn(Node {
+                                        width: px(STAR_PX + 4.0),
+                                        height: px(STAR_PX + 4.0),
+                                        align_items: AlignItems::Center,
+                                        justify_content: JustifyContent::Center,
+                                        ..default()
+                                    });
+                                    slot.with_children(|slot| {
+                                        let mut image = slot.spawn((
+                                            ImageNode {
+                                                image: star.clone(),
+                                                color: if lit {
+                                                    badge
+                                                } else {
+                                                    palette::dimmed(palette::TEXT_DIM, 0.3)
+                                                },
+                                                ..default()
+                                            },
+                                            Node {
+                                                width: px(if lit { 0.0 } else { STAR_PX * 0.7 }),
+                                                height: px(if lit { 0.0 } else { STAR_PX * 0.7 }),
+                                                ..default()
+                                            },
+                                        ));
+                                        if lit {
+                                            image.insert((
+                                                Reveal::Star {
+                                                    start: STAR_START
+                                                        + index as f32 * crate::motion::QUICK,
+                                                },
+                                                RevealAge(0.0),
+                                            ));
+                                        }
+                                    });
+                                }
+                            });
+                    }
                     if new_record {
                         block.spawn((
                             Text::new("NEW RECORD"),
@@ -599,8 +790,13 @@ fn spawn_solo(
                 BackgroundColor(palette::dimmed(palette::TEXT_DIM, 0.22)),
             ))
             .with_child((
+                Reveal::Bar {
+                    percent: accuracy as f32,
+                    start: BAR_START,
+                },
+                RevealAge(0.0),
                 Node {
-                    width: percent(accuracy),
+                    width: percent(0),
                     height: percent(100),
                     border_radius: BorderRadius::all(px(4)),
                     ..default()
@@ -612,10 +808,10 @@ fn spawn_solo(
                 }),
             ));
 
-        tally(panel, font, "PERFECT", counts.perfect, palette::PERFECT);
-        tally(panel, font, "GREAT", counts.great, palette::GREAT);
-        tally(panel, font, "GOOD", counts.good, palette::GOOD);
-        tally(panel, font, "MISS", counts.miss, palette::MISS);
+        tally(panel, font, "PERFECT", counts.perfect, palette::PERFECT, 0);
+        tally(panel, font, "GREAT", counts.great, palette::GREAT, 1);
+        tally(panel, font, "GOOD", counts.good, palette::GOOD, 2);
+        tally(panel, font, "MISS", counts.miss, palette::MISS, 3);
         // The run's timing drift (optimization plan P2): the one
         // number that turns "felt off" into an action. Absent when
         // nothing was hit — there is no drift to report.
@@ -652,6 +848,7 @@ fn spawn_solo(
             "OVERSTRUMS",
             perf.overstrums(),
             palette::dimmed(palette::MISS, 0.6),
+            4,
         );
 
         panel.spawn(ui_kit::row()).with_children(|row| {
@@ -1213,6 +1410,128 @@ fn despawn_results(mut commands: Commands, entities: Query<Entity, With<ResultsS
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn stars_follow_the_grade_and_a_failed_run_earns_none() {
+        use super::{STARS, grade_for, star_count};
+        assert_eq!(star_count("S"), STARS);
+        let ladder: Vec<usize> = ["S", "A", "B", "C", "D", "E", "F"]
+            .iter()
+            .map(|grade| star_count(grade))
+            .collect();
+        assert_eq!(ladder, vec![5, 4, 3, 2, 1, 0, 0]);
+        // Every grade the screen can award is on the ladder.
+        for accuracy in [100.0, 95.0, 85.0, 75.0, 60.0, 10.0] {
+            assert!(star_count(grade_for(accuracy, 1)) <= STARS);
+        }
+        assert_eq!(star_count(grade_for(100.0, 0)), 5);
+        assert_eq!(star_count(grade_for(10.0, 40)), 0);
+    }
+
+    #[test]
+    fn every_part_of_the_reveal_waits_its_turn_and_ends_on_its_value() {
+        use super::{BAR_START, Reveal, STAR_START, STARS, TALLY_START, reveal_share};
+        use crate::motion::{BASE, QUICK, SLOW};
+        let bar = Reveal::Bar {
+            percent: 93.0,
+            start: BAR_START,
+        };
+        assert_eq!(reveal_share(bar, 0.0), Some(0.0), "not before its start");
+        let half = reveal_share(bar, BAR_START + SLOW * 0.5).expect("filling");
+        assert!(half > 0.5 && half < 1.0);
+        assert_eq!(reveal_share(bar, BAR_START + SLOW + 1e-3), None, "arrived");
+        let count = Reveal::Count {
+            target: 120,
+            start: TALLY_START,
+        };
+        assert_eq!(reveal_share(count, TALLY_START - 0.01), Some(0.0));
+        assert_eq!(reveal_share(count, TALLY_START + BASE + 1e-3), None);
+        // A star swings past its size on the way in.
+        let star = Reveal::Star { start: STAR_START };
+        let top = (0..100)
+            .filter_map(|i| reveal_share(star, STAR_START + BASE * i as f32 / 100.0))
+            .fold(0.0f32, f32::max);
+        assert!(top > 1.05, "a star that only grows: {top}");
+        // The last star has landed a little after a second.
+        let last = STAR_START + (STARS - 1) as f32 * QUICK + BASE;
+        assert!(last < 1.3, "the reveal takes {last} s");
+        const { assert!(BAR_START < TALLY_START && TALLY_START < STAR_START) };
+    }
+
+    #[test]
+    fn the_reveal_writes_its_final_values_and_then_stops() {
+        use super::{Reveal, RevealAge, reveal_results};
+        use bevy::prelude::*;
+        let mut app = App::new();
+        app.init_resource::<Time>()
+            .add_systems(Update, reveal_results);
+        let bar = app
+            .world_mut()
+            .spawn((
+                Reveal::Bar {
+                    percent: 93.0,
+                    start: 0.1,
+                },
+                RevealAge(0.0),
+                Node::default(),
+            ))
+            .id();
+        let count = app
+            .world_mut()
+            .spawn((
+                Reveal::Count {
+                    target: 120,
+                    start: 0.2,
+                },
+                RevealAge(0.0),
+                Text::new(""),
+            ))
+            .id();
+        app.update();
+        assert_eq!(app.world().get::<Text>(count).expect("text").0, "");
+        assert_eq!(
+            app.world().get::<Node>(bar).expect("bar").width,
+            Val::Percent(0.0)
+        );
+        let mut seen = Vec::new();
+        for _ in 0..60 {
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(core::time::Duration::from_millis(16));
+            app.update();
+            let line = app.world().get::<Text>(count).expect("text").0.clone();
+            if let Ok(value) = line.parse::<u32>() {
+                seen.push(value);
+            }
+        }
+        assert!(
+            seen.windows(2).all(|pair| pair[1] >= pair[0]),
+            "it counts down"
+        );
+        assert!(
+            seen.iter().any(|value| *value > 0 && *value < 120),
+            "a jump"
+        );
+        assert_eq!(app.world().get::<Text>(count).expect("text").0, "120");
+        assert_eq!(
+            app.world().get::<Node>(bar).expect("bar").width,
+            Val::Percent(93.0)
+        );
+        assert!(
+            !app.world()
+                .get::<RevealAge>(bar)
+                .expect("age")
+                .0
+                .is_finite()
+        );
+        assert!(
+            !app.world()
+                .get::<RevealAge>(count)
+                .expect("age")
+                .0
+                .is_finite()
+        );
+    }
 
     #[test]
     fn a_pitch_reads_as_the_note_a_singer_would_name() {
