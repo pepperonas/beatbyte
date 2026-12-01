@@ -6,14 +6,15 @@ holds the work itself.
 
 ## The 2026 look (IN PROGRESS 2026-11-29 — plan `docs/plans/aaa-look.md`)
 
-*Verified: 2366 tests in the source inventory, including documentation examples.
-Pictures were taken offscreen on the M1 with its screen locked and looked at:
-the board before the grade, and "Never Gonna Give You Up" at 20 s and 32 s
-with three settings of it. NOT verified: any of it on the 2015 (its screen was
-locked and no build was installed there); the vignette's cost in PERFORMANCE
-on the 2015; frame times on either Mac (the M1 ran at a load of 20 to 30); a
-full workspace test run for this entry (the grade, offscreen and render-scale
-tests, clippy and rustdoc ran).*
+*Verified: 2366 tests in the source inventory, including documentation examples;
+the game crate's suite at every patch (in places before a last lint-only or
+test-only edit, after which only the touched module's tests ran), fmt, clippy
+for the game crate with all features, rustdoc both ways. Every stage was looked at in
+offscreen pictures on the M1, and the autopilot passed one whole song at
+0.20.11. NOT verified: anything on the 2015 since 0.20.0; frame times on either
+Mac (the M1 ran at loads of 20 to 100 throughout); motion beyond stills; the
+full workspace suite. The plan's own status table:
+`docs/plans/aaa-look.md`, "Where it stands".*
 
 - [x] Pictures without a screen: `BEATBYTE_SHOT_OFFSCREEN` renders every
   camera into one image and photographs that (`offscreen.rs`), and

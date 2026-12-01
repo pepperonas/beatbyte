@@ -1,8 +1,41 @@
 # The 2026 look: picture, light, motion
 
-Status: PROPOSED 2026-11-29, not started. Commissioned by the player:
-the game holds 60 fps on the 2015 MacBook Pro in PERFORMANCE; now make
-it look and move like a 2026 release.
+Status: IN PROGRESS since 2026-11-29 (0.20.1 to 0.20.14); the state on
+2026-12-01 is below, the step-by-step record in `docs/ROADMAP.md`.
+Commissioned by the player: the game holds 60 fps on the 2015 MacBook Pro
+in PERFORMANCE; now make it look and move like a 2026 release.
+
+## Where it stands (2026-12-01)
+
+| Stage | State | What shipped |
+|---|---|---|
+| 0 Room and look board | partly | `tools/look-board.sh` and offscreen pictures (`BEATBYTE_SHOT_OFFSCREEN`) on the M1. Not done: per-pass GPU timings, the far point lights at 120 Hz, the board on the 2015. |
+| 1 Image | partly | 0.20.1–0.20.2: the grade inside tonemapping and the vignette. Not done: moods the song drives, bloom retune, grain and edge aberration, SMAA measurement. |
+| 3 Neck, notes, hit | **closed** | 0.20.3 turned gems; 0.20.4 the hit (shock wave, streaked sparks, sprung receptor); 0.20.5 the sustain as a band of light; 0.20.6 the charged neck under Hype; 0.20.7 streak and miss answers; 0.20.8 fret wires, inlays, ringing strings. The player judged the lane colours readable; the contrast was not re-measured. |
+| 6 Interface motion | mostly | 0.20.9 `motion.rs` tokens, rolling score, landing multiplier, needle inertia, breaking streak; 0.20.10 staggered rows and a gliding selection in every list; 0.20.11 the results reveal with stars; 0.20.12 the stage idling behind the main menu. Not done: screens handing over shared elements; the older pops moved onto the tokens. |
+| 2 Light | partly | 0.20.13 the staged show (calm, drive, peak from the chart's note density, a blackout before a drop); 0.20.14 the room's environment map baked on the CPU. **Contact-shadow decals were tried and taken out**: from the player's camera they changed nothing (see the roadmap). Not done: beams as a shader, softer shadow edges. |
+| 5 Camera and staging | not started | |
+| 4 People | not started | |
+| 7 Finish | not started | |
+
+What none of it has been checked against yet, and the next session
+should not assume:
+
+- **The 2015 MacBook Pro**: no build since 0.20.0 was installed or
+  photographed there, so neither budget in "Rules for every stage" has
+  been measured for any of these stages.
+- **Frame rates on the M1**: every picture was taken offscreen while the
+  machine ran at loads of 20 to 100 from other work; no frame-time
+  number from these sessions is the game's.
+- **Motion**: rolling numbers, springs, sweeps on the beat, the pulses on
+  a held note and the filaments under Hype are proven by tests and seen
+  in stills only.
+- **`docs_stay_true`** fails locally on two counts that are not this
+  work's: the `beatbyte-audio` test count (a parallel session's
+  uncommitted files) and the docs page count (an untracked page under
+  `docs/planning/`). CI decides for the repository.
+- The autopilot verdict was taken once, at 0.20.11, on a scratch copy of
+  one song (358 of 358 perfect).
 
 ## Where the picture stands
 
