@@ -6,7 +6,8 @@
 //! and the camera leans in for a moment. **A miss** takes the colour
 //! out of the picture for an instant, and the string of the missed
 //! lane buzzes: it shakes sideways and settles. An overstrum, which
-//! belongs to no lane, shakes all five a little.
+//! belongs to no lane, shakes all five a little. And **a hit** rings
+//! its string: the same swing, a quarter as wide.
 //!
 //! The shapes are pure and pinned. The band wears the unlit additive
 //! textured variant the charged sheet draws with from the first frame;
@@ -26,11 +27,11 @@ use crate::config::Settings;
 /// How long the band takes from the strike line to the far end.
 pub const PULSE_S: f32 = 0.6;
 /// The band's depth along the board, in world units.
-pub const PULSE_DEPTH: f32 = 1.6;
+pub const PULSE_DEPTH: f32 = 3.0;
 /// The band's light as it leaves the strike line, as a factor on white.
-pub const PULSE_LEVEL: f32 = 1.3;
+pub const PULSE_LEVEL: f32 = 1.1;
 /// The same under reduced flashing.
-pub const PULSE_CALM: f32 = 0.45;
+pub const PULSE_CALM: f32 = 0.4;
 /// How long the camera's lean lasts.
 pub const PUSH_S: f32 = 0.42;
 /// How far the camera leans in at most, in world units. A fortieth of
@@ -47,9 +48,50 @@ pub const BUZZ_HZ: f32 = 31.0;
 pub const BUZZ_REACH: f32 = 0.022;
 /// An overstrum's share of that, on every string.
 pub const BUZZ_OVERSTRUM: f32 = 0.45;
+/// How far a string swings at first after its note was hit: it rings,
+/// where a missed one buzzes.
+pub const RING_REACH: f32 = 0.006;
 /// How far above the board the band lies: over the charged sheet,
 /// under the lane lines.
 const HEIGHT: f32 = 0.003;
+
+/// The band's colour: warm light. White added to a dark board is grey
+/// paint — the first cut photographed as a slab.
+pub const PULSE_TONE: Color = Color::srgb(1.0, 0.8, 0.42);
+/// Where along the band (0 its trailing end, 1 its leading edge) its
+/// crest lies.
+pub const CREST: f32 = 0.9;
+
+/// The band's light at `along` of its depth (0 trailing, 1 leading):
+/// a crest just behind the leading edge and a tail that thins out
+/// behind it — a front that travels, not a bar that slides. Zero at
+/// both ends and outside. Pure — pinned.
+#[must_use]
+pub fn front_profile(along: f32) -> f32 {
+    if !(0.0..=1.0).contains(&along) {
+        return 0.0;
+    }
+    if along >= CREST {
+        let t = (1.0 - along) / (1.0 - CREST);
+        t * t * (3.0 - 2.0 * t)
+    } else {
+        (along / CREST).powi(3)
+    }
+}
+
+/// The band's texture: white, [`front_profile`] along `u` in the
+/// alpha, smoothly sampled.
+#[must_use]
+pub fn front_texture() -> Image {
+    use bevy::image::{ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
+    let mut image = super::ribbon::image(64, 4, |u, _| front_profile(u));
+    image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        mag_filter: ImageFilterMode::Linear,
+        min_filter: ImageFilterMode::Linear,
+        ..default()
+    });
+    image
+}
 
 /// Whether the multiplier climbed: a milestone is a step up, never a
 /// fall and never Hype doubling what was there. Pure — pinned.
@@ -107,6 +149,14 @@ pub fn buzz(age: f32) -> Option<(f32, f32)> {
     Some((swing, 1.0 + 2.5 * left))
 }
 
+/// How wide a string of first swing `reach` is drawn when a full buzz
+/// would be `wide` times itself: the blur belongs to the swing, so a
+/// ringing string barely thickens. Pure — pinned.
+#[must_use]
+pub fn widened(wide: f32, reach: f32) -> f32 {
+    1.0 + (wide - 1.0) * (reach / BUZZ_REACH).clamp(0.0, 1.0)
+}
+
 /// One player's milestone band.
 #[derive(Component)]
 pub struct PulseBand {
@@ -161,7 +211,7 @@ pub fn spawn_answers(
         return;
     }
     let mesh = meshes.add(Plane3d::default().mesh().size(1.0, 1.0));
-    let texture = images.add(super::ribbon::line_texture());
+    let texture = images.add(front_texture());
     for index in &players {
         let (left, right) = (
             rail_x(&layout, index.0, -1.0),
@@ -178,14 +228,14 @@ pub fn spawn_answers(
             super::stage3d::on_the_neck(),
             Mesh3d(mesh.clone()),
             MeshMaterial3d(materials.add(StandardMaterial {
-                base_color: super::ribbon::lit(Color::WHITE, 0.0),
+                base_color: super::ribbon::lit(PULSE_TONE, 0.0),
                 base_color_texture: Some(texture.clone()),
                 alpha_mode: AlphaMode::Add,
                 unlit: true,
                 ..default()
             })),
-            // Turned a quarter: the texture's soft profile runs along
-            // the board, and the band lies across it.
+            // Turned a quarter: the texture's `u` runs along the board
+            // toward its far end, so the crest leads.
             Transform::from_xyz((left + right) / 2.0, HEIGHT, 0.0)
                 .with_rotation(Quat::from_rotation_y(core::f32::consts::FRAC_PI_2))
                 .with_scale(Vec3::new(PULSE_DEPTH, 1.0, (right - left) - 0.22)),
@@ -265,43 +315,51 @@ pub fn drive_answers(
             PULSE_LEVEL
         };
         if let Some(mut paint) = materials.get_mut(&material.0) {
-            paint.base_color = super::ribbon::lit(Color::WHITE, top * left * gain);
+            paint.base_color = super::ribbon::lit(PULSE_TONE, top * left * gain);
         }
     }
 
-    // The strings: set buzzing by this frame's misses, then swung.
-    let mut struck: Vec<(usize, Option<Lane>)> = Vec::new();
+    // The strings: set swinging by this frame's hits and misses. Each
+    // strike is a first swing in world units; a string takes the
+    // widest that reaches it.
+    let miss_reach = BUZZ_REACH * gain * settings.miss_intensity.clamp(0.0, 1.0);
+    let mut struck: Vec<(usize, Option<Lane>, f32)> = Vec::new();
     for message in feedback.read() {
+        let lanes_of = |event_index: usize| {
+            players
+                .iter()
+                .find(|(index, _)| index.0 == message.player_index)
+                .and_then(|(_, player)| player.session.track().events().get(event_index))
+                .map(|event| event.lanes)
+        };
         match message.event {
             SessionEvent::NoteMissed { event_index } => {
-                let lanes = players
-                    .iter()
-                    .find(|(index, _)| index.0 == message.player_index)
-                    .and_then(|(_, player)| player.session.track().events().get(event_index));
-                if let Some(event) = lanes {
-                    for lane in event.lanes.iter() {
-                        struck.push((message.player_index, Some(lane)));
-                    }
+                for lane in lanes_of(event_index).iter().flat_map(|lanes| lanes.iter()) {
+                    struck.push((message.player_index, Some(lane), miss_reach));
                 }
             }
-            SessionEvent::Overstrum => struck.push((message.player_index, None)),
+            SessionEvent::NoteHit { event_index, .. } => {
+                for lane in lanes_of(event_index).iter().flat_map(|lanes| lanes.iter()) {
+                    struck.push((message.player_index, Some(lane), RING_REACH * gain));
+                }
+            }
+            SessionEvent::Overstrum => {
+                struck.push((message.player_index, None, miss_reach * BUZZ_OVERSTRUM));
+            }
             _ => {}
         }
     }
-    let force = gain * settings.miss_intensity.clamp(0.0, 1.0);
     for (mut string, mut transform) in &mut strings {
-        let hit = struck
+        let reach = struck
             .iter()
-            .filter(|(player, _)| *player == string.player)
-            .filter_map(|(_, lane)| match lane {
-                Some(lane) if *lane == string.lane => Some(1.0),
-                Some(_) => None,
-                None => Some(BUZZ_OVERSTRUM),
+            .filter(|(player, lane, _)| {
+                *player == string.player && lane.is_none_or(|lane| lane == string.lane)
             })
+            .map(|(_, _, reach)| *reach)
             .fold(0.0f32, f32::max);
-        if hit > 0.0 && force > 0.0 {
+        if reach > 0.0 {
             string.age = 0.0;
-            string.reach = BUZZ_REACH * hit * force;
+            string.reach = reach;
         } else if string.age.is_finite() {
             string.age += delta;
         } else {
@@ -310,7 +368,7 @@ pub fn drive_answers(
         match buzz(string.age) {
             Some((swing, wide)) => {
                 transform.translation.x = string.rest + swing * string.reach;
-                transform.scale.x = wide;
+                transform.scale.x = widened(wide, string.reach);
             }
             None => {
                 transform.translation.x = string.rest;
@@ -370,6 +428,24 @@ mod tests {
         assert!(last.0 > 0.99 && last.1 < 0.01);
         // Half the way in under a third of the time.
         assert!(pulse(PULSE_S * 0.3).expect("running").0 > 0.5);
+    }
+
+    #[test]
+    fn the_band_is_a_front_with_a_tail_and_no_hard_edge() {
+        assert_eq!(front_profile(0.0), 0.0);
+        assert_eq!(front_profile(1.0), 0.0);
+        assert_eq!(front_profile(1.2), 0.0);
+        assert!((front_profile(CREST) - 1.0).abs() < 1e-6);
+        // The tail is long and thin, the leading edge short.
+        assert!(front_profile(0.45) < 0.15);
+        const { assert!(CREST > 0.8) };
+        // No step a sampler would show as an edge.
+        let mut last = 0.0;
+        for step in 0..=200 {
+            let now = front_profile(step as f32 / 200.0);
+            assert!((now - last).abs() < 0.12, "a hard edge at {step}");
+            last = now;
+        }
     }
 
     #[test]
@@ -605,6 +681,43 @@ mod tests {
         for (_, x, wide) in strings(&mut app) {
             assert_eq!((x, wide), (0.5, 1.0));
         }
+    }
+
+    #[test]
+    fn a_hit_rings_its_string_far_less_than_a_miss_buzzes_it() {
+        let mut app = world();
+        step(&mut app, 16);
+        let player = app
+            .world_mut()
+            .query_filtered::<Entity, With<PlayerSession>>()
+            .single(app.world())
+            .expect("a player");
+        app.world_mut().write_message(SessionFeedback {
+            player,
+            player_index: 0,
+            event: SessionEvent::NoteHit {
+                event_index: 0,
+                judgment: beatbyte_core::Judgment::Perfect,
+                offset_s: 0.0,
+            },
+        });
+        step(&mut app, 4);
+        for (string, transform) in app
+            .world_mut()
+            .query::<(&NeckString, &Transform)>()
+            .iter(app.world())
+        {
+            let off = (transform.translation.x - 0.5).abs();
+            if string.lane == Lane::Three {
+                assert!(off > 0.001 && off <= RING_REACH, "ringing {off}");
+                assert!(transform.scale.x < 2.0, "a ring is not a blur");
+            } else {
+                assert_eq!(off, 0.0, "another lane's string rang");
+            }
+        }
+        const { assert!(RING_REACH < BUZZ_REACH / 3.0) };
+        assert_eq!(widened(3.5, BUZZ_REACH), 3.5);
+        assert_eq!(widened(3.5, 0.0), 1.0);
     }
 
     #[test]

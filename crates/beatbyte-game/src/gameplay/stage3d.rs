@@ -3020,7 +3020,7 @@ pub fn spawn_fret_bars(
     // Heavier than the first pass: a bar line is what gives the neck
     // its ruled, instrument-like surface, and at 0.045 deep it read as
     // a scratch rather than a fret.
-    let mesh = meshes.add(Cuboid::new(1.0, 0.014, 0.085));
+    let mesh = meshes.add(fret_wire_mesh());
     // One material per FADE LEVEL, shared by every bar on that level.
     // Each bar used to own a material written every frame, and every
     // write is a fresh upload and bind group: forty of them a frame
@@ -3047,7 +3047,7 @@ pub fn spawn_fret_bars(
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(pool.0[0].clone()),
                 // Parked off-screen until the scroll system places it.
-                Transform::from_xyz(origin, 0.012, -900.0).with_scale(Vec3::new(
+                Transform::from_xyz(origin, FRET_WIRE_Y, -900.0).with_scale(Vec3::new(
                     width,
                     1.0,
                     if downbeat { 1.0 } else { OFFBEAT_DEPTH },
@@ -3105,12 +3105,44 @@ fn level_of_fade(fade: f32) -> usize {
         .min(FRET_FADE_LEVELS - 1)
 }
 
+/// How deep a bar's wire is along the neck, in world units.
+const FRET_WIRE_DEPTH: f32 = 0.085;
+/// How tall the wire is from foot to crown: its lower half is sunk
+/// into the board, as a fret's tang is.
+const FRET_WIRE_HEIGHT: f32 = 0.034;
+/// Where the wire's axis lies above the board's top.
+const FRET_WIRE_Y: f32 = 0.004;
+
+/// A fret wire: a round bar lying across the neck, one unit wide,
+/// flattened to a low crown. Until 0.20.7 a bar line was a flat box,
+/// and a flat top returns the key light as an even grey band; a crown
+/// returns it as one bright line that travels with the bar. Position,
+/// normal, uv — the neck's vertex layout.
+#[must_use]
+pub fn fret_wire_mesh() -> Mesh {
+    Cylinder::new(0.5, 1.0)
+        .mesh()
+        .resolution(12)
+        .segments(1)
+        .build()
+        .rotated_by(Quat::from_rotation_z(core::f32::consts::FRAC_PI_2))
+        .scaled_by(Vec3::new(1.0, FRET_WIRE_HEIGHT, FRET_WIRE_DEPTH))
+}
+
 /// A bar line at one strength: the colours `move_fret_bars` wrote per
 /// bar before the levels existed.
 fn fret_bar_material(strength: f32) -> StandardMaterial {
     StandardMaterial {
         base_color: Color::srgba(0.75, 0.78, 0.85, strength * 0.85),
         emissive: LinearRgba::rgb(0.35, 0.36, 0.42) * strength,
+        // Polished metal: the round crown answers the key light with
+        // one bright line. The emissive is what the wire shows where
+        // no light reaches it — what the flat bar showed everywhere.
+        // Half metal: at 0.9 the wire lost what the room's light gave
+        // the flat bar and photographed as a thin dark thread wherever
+        // the highlight was not.
+        perceptual_roughness: 0.3,
+        metallic: 0.45,
         alpha_mode: AlphaMode::Blend,
         ..default()
     }
@@ -3866,6 +3898,7 @@ impl Plugin for Stage3dPlugin {
                 super::arc::spawn_arcs,
                 super::charge::spawn_charge,
                 super::answer::spawn_answers,
+                super::inlay::spawn_inlays,
                 super::strike::spawn_strikes,
             )
                 .chain()
@@ -3895,6 +3928,7 @@ impl Plugin for Stage3dPlugin {
                     super::strike::drive_strikes,
                     super::charge::drive_charge,
                     super::answer::drive_answers,
+                    super::inlay::move_inlays,
                 )
                     .chain(),
                 apply_note_events,
@@ -4690,6 +4724,60 @@ mod tests {
             "a note covers {travelled} units in the lookahead, \
              but the highway is {HIGHWAY_LENGTH}"
         );
+    }
+}
+
+#[cfg(test)]
+mod fret_wire_tests {
+    use super::*;
+    use bevy::mesh::VertexAttributeValues;
+
+    /// One unit across the neck (the bar's scale is the board's
+    /// width), as deep as the flat bar it replaces, with a crown.
+    #[test]
+    fn the_wire_lies_across_the_neck_and_has_a_crown() {
+        let mesh = fret_wire_mesh();
+        let mut names: Vec<_> = mesh.attributes().map(|(a, _)| a.name).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["Vertex_Normal", "Vertex_Position", "Vertex_Uv"]);
+        let Some(VertexAttributeValues::Float32x3(positions)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("no positions");
+        };
+        let span = |axis: usize| {
+            let (low, high) = positions.iter().fold((f32::MAX, f32::MIN), |(l, h), p| {
+                (l.min(p[axis]), h.max(p[axis]))
+            });
+            high - low
+        };
+        assert!((span(0) - 1.0).abs() < 1e-5, "across: {}", span(0));
+        assert!(
+            (span(1) - FRET_WIRE_HEIGHT).abs() < 1e-4,
+            "tall: {}",
+            span(1)
+        );
+        assert!(
+            (span(2) - FRET_WIRE_DEPTH).abs() < 1e-4,
+            "deep: {}",
+            span(2)
+        );
+        // A crown: some normal looks straight up, and others lean
+        // along the neck — a flat top has only the first kind.
+        let Some(VertexAttributeValues::Float32x3(normals)) =
+            mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
+        else {
+            panic!("no normals");
+        };
+        assert!(normals.iter().any(|n| n[1] > 0.99));
+        assert!(normals.iter().any(|n| n[1] > 0.2 && n[2].abs() > 0.3));
+        for n in normals {
+            let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            assert!((length - 1.0).abs() < 1e-3, "a normal of length {length}");
+        }
+        // Its crown stands above the lane lines, its foot in the board.
+        const { assert!(FRET_WIRE_Y + FRET_WIRE_HEIGHT / 2.0 > 0.012) };
+        const { assert!(FRET_WIRE_Y - FRET_WIRE_HEIGHT / 2.0 < 0.0) };
     }
 }
 

@@ -14,6 +14,15 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.8] - 2026-12-01
+
+### Changed
+- The board is a fretboard. Bar lines are round fret wires that catch the key
+  light along their crown, where they were flat grey bars. Pearl diamond
+  inlays travel with the song, a pair in every second bar and a double pair
+  in every eighth, set in the gaps between the lanes. A string rings briefly
+  when its note is hit.
+
 ## [0.20.7] - 2026-12-01
 
 ### Added

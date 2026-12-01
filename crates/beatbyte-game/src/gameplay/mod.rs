@@ -29,6 +29,7 @@ pub mod grade;
 pub mod hotplug;
 pub mod hud;
 pub mod impact;
+pub mod inlay;
 pub mod input;
 pub mod lightshow;
 pub mod miss_feedback;
