@@ -67,7 +67,7 @@ impl Plugin for MenuStagePlugin {
             .add_systems(OnExit(AppState::MainMenu), strike_menu_stage)
             .add_systems(
                 Update,
-                (super::rig::sweep_beams, drift_camera)
+                (sweep_menu_beams, drift_camera)
                     .run_if(in_state(AppState::MainMenu).and_then(|| !still())),
             );
     }
@@ -176,6 +176,13 @@ fn strike_menu_stage(
     for entity in &entities {
         commands.entity(entity).try_despawn();
     }
+}
+
+/// The rig's sweep, registered under a name of its own: a system that
+/// is added twice cannot be ordered against, and the song's show
+/// orders itself after the song's sweep.
+fn sweep_menu_beams(time: Res<Time>, beams: Query<(&super::rig::SpotBeam, &mut Transform)>) {
+    super::rig::sweep_beams(time, beams);
 }
 
 fn drift_camera(time: Res<Time>, mut cameras: Query<&mut Transform, With<MenuStageCamera>>) {

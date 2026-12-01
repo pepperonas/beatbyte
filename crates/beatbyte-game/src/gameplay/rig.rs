@@ -387,6 +387,7 @@ pub fn spawn_rig(
         ));
         commands.spawn((
             NotShadowCaster,
+            super::show::ShowTone::Rim,
             RigBeam {
                 lamp: i,
                 base: rim_lens_material.clone(),
@@ -403,6 +404,7 @@ pub fn spawn_rig(
         commands.spawn((
             Mantle,
             NotShadowCaster,
+            super::show::ShowTone::Rim,
             RigBeam {
                 lamp: i,
                 base: rim_material.clone(),
@@ -451,6 +453,7 @@ pub fn spawn_rig(
         // A soft halo around the lens: a lamp blooms in air.
         commands.spawn((
             NotShadowCaster,
+            super::show::ShowTone::head(head.tone),
             Mesh3d(halo_quad.clone()),
             MeshMaterial3d(halo_materials[head.tone].clone()),
             Transform::from_xyz(0.0, -0.52, 0.05),
@@ -459,6 +462,7 @@ pub fn spawn_rig(
         ));
         commands.spawn((
             NotShadowCaster,
+            super::show::ShowTone::head(head.tone),
             RigBeam {
                 lamp: RIMS + index,
                 base: lens_materials[head.tone].clone(),
@@ -482,6 +486,7 @@ pub fn spawn_rig(
             commands.spawn((
                 Mantle,
                 NotShadowCaster,
+                super::show::ShowTone::head(head.tone),
                 RigBeam {
                     lamp: RIMS + index,
                     base: beam_materials[head.tone].clone(),

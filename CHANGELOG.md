@@ -14,6 +14,19 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.13] - 2026-12-01
+
+### Added
+- The light show is staged. At the start of a song the chart is read bar by
+  bar and the song is divided into calm, driving and peak sections. A calm
+  section wears a cool, dimmer palette with the moving heads nearly still; a
+  driving one is the rig as it was, alternating between two palettes from one
+  section to the next; a peak takes the accent with a near-white second tone
+  and swings the heads on the beat. Where a calm stretch gives way to a peak,
+  the rig goes dark for the last beat and the peak lands on the downbeat
+  (under REDUCED FLASHING only half dark). The room's own strobe still plays
+  on top.
+
 ## [0.20.12] - 2026-12-01
 
 ### Added

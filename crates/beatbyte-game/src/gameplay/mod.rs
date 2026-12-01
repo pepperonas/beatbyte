@@ -40,6 +40,7 @@ pub mod pa;
 pub mod render_scale;
 pub mod ribbon;
 pub mod rig;
+pub mod show;
 pub mod spark3d;
 pub mod stage3d;
 pub mod starpower;

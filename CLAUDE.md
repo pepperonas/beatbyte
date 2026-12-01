@@ -1008,6 +1008,15 @@ Local packaging:
   screen plugin belongs in it, and a `SystemParam` that takes `&mut`
   of a common component (`Text`, `Node`, `BackgroundColor`) needs the
   `Without<…>` of its markers on every neighbouring query.
+- **A system registered twice cannot be ordered against.** The menu's
+  stage (0.20.12) added `rig::sweep_beams` to a second schedule entry;
+  the staged show then said `.after(rig::sweep_beams)`, and the game
+  panicked at launch ("Tried to order against `SystemTypeSet` in a
+  schedule that has more than one"). The module's own tests were green;
+  `access_tests` in `lib.rs` caught it, and only runs with the whole
+  game suite. A second user of an existing system registers a wrapper
+  of its own, and a change that adds an ordering runs the WHOLE game
+  suite before a build, not just the new module's tests.
 - **`BEATBYTE_SHOT_TIMES` frames are named `beatbyte-gameplay-t<time>.png`**
   — a capture loop that stops on "two PNGs exist" stops on the menu
   shot and the fixed `gameplay-phrase` frame, before the timed ones.

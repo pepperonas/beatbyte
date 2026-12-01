@@ -6,7 +6,7 @@ holds the work itself.
 
 ## The 2026 look (IN PROGRESS 2026-11-29 — plan `docs/plans/aaa-look.md`)
 
-*Verified: 2349 tests in the source inventory, including documentation examples.
+*Verified: 2359 tests in the source inventory, including documentation examples.
 Pictures were taken offscreen on the M1 with its screen locked and looked at:
 the board before the grade, and "Never Gonna Give You Up" at 20 s and 32 s
 with three settings of it. NOT verified: any of it on the 2015 (its screen was
@@ -65,6 +65,11 @@ tests, clippy and rustdoc ran).*
   empty venue behind the main menu, rig sweeping, camera drifting, under a
   veil. Not yet: screens handing over shared elements, and moving the older
   pops (the HUD's, the grade's, the score's) onto the tokens.
+- [x] Stage 2, the staged show (0.20.13, `gameplay/show.rs`): sections read
+  from the chart's note density per bar (calm, drive, peak), a palette per
+  section, held heads in calm, beat-locked sweeps in a peak, a blackout on
+  the beat before a drop. Not yet: the environment map, contact shadows,
+  beams as a shader, softer shadow edges.
 - [ ] Stage 0: the far point lights under 120 Hz on the M1, the look board on
   both Macs.
 - [ ] Stages 1 to 7 as in the plan.
