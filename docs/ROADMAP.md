@@ -73,8 +73,16 @@ tests, clippy and rustdoc ran).*
   environment map baked on the CPU at song load from lobes of the venue's
   own lights, every mip written directly (no GPU filter: the 2015 cannot
   run compute). The deck reflects the rig; the board's reflectance is
-  lowered so it does not. Not yet: contact shadows, beams as a shader,
-  softer shadow edges.
+  lowered so it does not. Not yet: beams as a shader, softer shadow edges.
+- [ ] Stage 2, contact shadows: tried 2026-12-01 and taken out again. Soft
+  dark decals under every person, band member, PA stack and amp (66 of
+  them) were built, and Bevy reported all of them visible, but from the
+  player's camera nothing was left to see: it looks across the floor at a
+  shallow angle, so a patch is a thin strip, and the body or cabinet on it
+  covers most of that. Measured in front of a PA stack: floor brightness
+  41.1 before, 41.5 after. Even 3 m black discs a metre up were barely
+  visible. Grounding from this camera would need a darker key light under
+  things or screen-space occlusion, not decals.
 - [ ] Stage 0: the far point lights under 120 Hz on the M1, the look board on
   both Macs.
 - [ ] Stages 1 to 7 as in the plan.
