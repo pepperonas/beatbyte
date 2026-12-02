@@ -6,7 +6,7 @@ holds the work itself.
 
 ## The 2026 look (IN PROGRESS 2026-11-29 — plan `docs/plans/aaa-look.md`)
 
-*Verified: 2366 tests in the source inventory, including documentation examples;
+*Verified: 2372 tests in the source inventory, including documentation examples;
 the game crate's suite at every patch (in places before a last lint-only or
 test-only edit, after which only the touched module's tests ran), fmt, clippy
 for the game crate with all features, rustdoc both ways. Every stage was looked at in
@@ -326,7 +326,7 @@ is in.
 
 ## Smooth on the 2015 MacBook Pro (2026-10-26)
 
-*Verified: 2366 tests in the source inventory, including documentation examples;
+*Verified: 2372 tests in the source inventory, including documentation examples;
 fmt, clippy `-D warnings --all-features`, `cargo test --workspace`; the governor's
 pins seen to fail under a mutation; autopilot on an own song with the stage pinned
 to 55 %.*

@@ -36,6 +36,7 @@ pub mod pitch;
 pub mod playback;
 pub mod priming;
 pub mod quality;
+mod read_ahead;
 pub mod resample;
 pub mod separate;
 pub mod singing;

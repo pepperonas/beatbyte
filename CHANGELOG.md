@@ -14,6 +14,13 @@ soon as the code carries that version; the git tags record which of
 them were published. `apps/beatbyte/tests/docs_stay_true.rs` fails if
 the manifest ever carries a version this file does not describe.
 
+## [0.20.15] - 2026-12-02
+
+### Fixed
+- Music playback now decodes ahead on a dedicated worker thread (`beatbyte-decode`)
+  into a bounded PCM read-ahead buffer (12 × 20 ms blocks), so file I/O and audio
+  decoding never block the audio output device thread during playback or crossfades.
+
 ## [0.20.14] - 2026-12-01
 
 ### Added

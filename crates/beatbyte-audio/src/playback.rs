@@ -1,6 +1,6 @@
 //! Music playback: a thin, honest wrapper around rodio.
 //!
-//! One song at a time, streamed from disk (no full decode), exposing
+//! One song at a time, streamed with bounded PCM read-ahead, exposing
 //! exactly what the song clock needs: play/pause/seek/position. The
 //! wrapper is deliberately free of gameplay logic — clock smoothing
 //! lives in [`crate::clock`], judgment in `beatbyte-core`.
@@ -266,6 +266,8 @@ impl MusicPlayer {
     pub fn play_file(&mut self, path: &Path) -> Result<Option<Duration>, PlaybackError> {
         let decoder = open_trimmed(path)?;
         let duration = decoder.total_duration();
+        let decoder = crate::read_ahead::ReadAhead::new(decoder)
+            .map_err(|e| PlaybackError::Output(format!("cannot start decoder worker: {e}")))?;
         let source = crate::whammy::WhammySource::new(decoder, self.whammy.clone());
         self.replace_player(|fresh| fresh.append(source));
         Ok(duration)
@@ -440,6 +442,8 @@ impl MusicPlayer {
     /// speed reporting swap to the NEW song immediately.
     pub fn crossfade_to_file(&mut self, path: &Path, fade_s: f32) -> Result<(), PlaybackError> {
         let decoder = open_trimmed(path)?;
+        let decoder = crate::read_ahead::ReadAhead::new(decoder)
+            .map_err(|e| PlaybackError::Output(format!("cannot start decoder worker: {e}")))?;
         let source = crate::whammy::WhammySource::new(decoder, self.whammy.clone());
         self.begin_crossfade(fade_s, |incoming| incoming.append(source));
         Ok(())
